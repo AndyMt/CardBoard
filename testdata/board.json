@@ -4,8 +4,7 @@
       "id": "card-1794073197747",
       "elementType": "card",
       "text": "= 1.2 sudWaermen",
-      "createdBy": "Adi",
-      "createdColor": "#009922",
+      "createdColor": "#6b7280",
       "connections": [
         {
           "id": "conn-1795542440001",
@@ -95,6 +94,56 @@
       "id": "group-1795625162429",
       "elementType": "group",
       "label": "= 2 Braumaschine reinigen",
+      "createdBy": "Andreas",
+      "createdColor": "#005599"
+    },
+    {
+      "id": "card-1795794549592",
+      "elementType": "card",
+      "text": "= 3.1 limonadeZufuehren",
+      "createdBy": "Andreas",
+      "createdColor": "#005599",
+      "connections": [
+        {
+          "id": "conn-1795874990130",
+          "targetCardId": "card-1795794586831",
+          "name": "%4 Limonade"
+        }
+      ]
+    },
+    {
+      "id": "card-1795794570907",
+      "elementType": "card",
+      "text": "=3.2 bierZufuehren",
+      "createdBy": "Andreas",
+      "createdColor": "#005599",
+      "connections": [
+        {
+          "id": "conn-1795875002035",
+          "targetCardId": "card-1795794586831",
+          "name": "%5 Bier"
+        }
+      ]
+    },
+    {
+      "id": "card-1795794586831",
+      "elementType": "card",
+      "text": "=3.3 panachéRuehren",
+      "createdBy": "Andreas",
+      "createdColor": "#005599",
+      "connections": []
+    },
+    {
+      "id": "group-1795794628849",
+      "elementType": "group",
+      "label": "> PanachéZubereiten",
+      "createdBy": "Andreas",
+      "createdColor": "#005599"
+    },
+    {
+      "id": "group-1795875083015",
+      "elementType": "group",
+      "label": "> Tanklager",
       "createdBy": "Andreas",
       "createdColor": "#005599"
     }
@@ -244,7 +293,7 @@
       "id": "ref-1795702419145",
       "elementId": "card-1795702419104",
       "x": 480,
-      "y": 210,
+      "y": 225,
       "width": 195,
       "height": 45,
       "viewId": "view-usecase",
@@ -259,8 +308,56 @@
       "height": 45,
       "viewId": "view-functional",
       "groupId": "group-1795546560821"
+    },
+    {
+      "id": "ref-1795794549635",
+      "elementId": "card-1795794549592",
+      "x": 30,
+      "y": 405,
+      "width": 195,
+      "height": 45,
+      "viewId": "view-usecase",
+      "groupId": "group-1795794628849"
+    },
+    {
+      "id": "ref-1795794570954",
+      "elementId": "card-1795794570907",
+      "x": 240,
+      "y": 405,
+      "width": 195,
+      "height": 45,
+      "viewId": "view-usecase",
+      "groupId": "group-1795794628849"
+    },
+    {
+      "id": "ref-1795794586868",
+      "elementId": "card-1795794586831",
+      "x": 135,
+      "y": 525,
+      "width": 195,
+      "height": 45,
+      "viewId": "view-usecase",
+      "groupId": "group-1795794628849"
+    },
+    {
+      "id": "ref-1795875053880",
+      "elementId": "group-1795794628849",
+      "x": 15,
+      "y": 360,
+      "width": 435,
+      "height": 300,
+      "viewId": "view-usecase"
+    },
+    {
+      "id": "ref-1795875083033",
+      "elementId": "group-1795875083015",
+      "x": 15,
+      "y": 345,
+      "width": 435,
+      "height": 300,
+      "viewId": "view-functional"
     }
   ],
-  "lastUpdated": "2026-11-26T15:57:22.754Z",
-  "version": "1"
+  "lastUpdated": "2026-11-28T14:12:08.587Z",
+  "version": "202611271647"
 }
