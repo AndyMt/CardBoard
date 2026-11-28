@@ -96,7 +96,13 @@ export function buildSysML(board: { elements: Element[]; references: Reference[]
     }
   }
 
+  const viewElementIds = new Set<string>();
+  for (const ref of relevantReferences) {
+    viewElementIds.add(ref.elementId);
+  }
+
   const actions = cards
+    .filter((c) => viewElementIds.has(c.id))
     .map(parseActionCard)
     .filter((a): a is ActionCard => a !== null)
     .sort((a, b) => compareCardIDs(a.cardID, b.cardID));
