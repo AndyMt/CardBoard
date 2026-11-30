@@ -23,6 +23,9 @@ The application shall have the following features:
 - when a toolbar button is selected, its background color shall be highlighted.
 - for card or group when clicking into some empty area shall place the element at that position and go right into edit mode.
 - indicator how many users are currently on the board is shown in the toolbar in the top right corner.
+- the model of available cards an groups shall be shown on the left side.
+- the toolbar shall allow to select 2 views: Usecase and Functional.
+- the user shall be able to drag and drop elements from the model panel onto a view.
 
 ## Collaborative mode
 
@@ -70,13 +73,30 @@ The application shall have the following features:
 - The visible dragging bar, 6px below it inside the element, and 6px area inside of an element border shall trigger a selection of that element.
 - Clicking on an elements while holding down the Ctrl key shall toggle that item into the selected items
 - Dragging any selected item shall move all selected items to the position of the mouse cursor.
-- Pressing the delete key shall delete all selected items.
+- Pressing the delete key shall delete all references of selected items. The elements remain in the model.
 - When dragging an element that was not selected, clear other selected items as soon as actual movement occurs during drag. If the element was already selected, preserve existing selection.
 - selection shall be local per session only. No persistence and notifications to other users sessions.
+- a 15px grid shall be applied to the position of elements.
+- a 15px grid shall be applied to the size of elements.
+
+## Resizing elements
+
+- The bottom right of an elements shall show a resize handle.
+- Dragging the resize handle shall allow the user to resize the element vertically and horizontally.
+- Hovering over the resize handle shall change the mouse curser to indicate that the element is being resized.
+- Hovering over the resize handle shall change handler to indicate that the element is being resized.
+- while resizing elements, the grid shall not be applied to the element size.
+- when releasing the drag handle, the grid shall be applied to the element size.
 
 ## Text editor
 
 - Clicking on any element containing text, shall start editing this text in place.
+
+## View concept
+
+- For each view the set of references of the elements in that view are stored.
+- An element can be placed on multiple views.
+- An element can be deleted in the model panel.
 
 ## Import / Export
 
@@ -99,6 +119,11 @@ The application shall have the following features:
 - Export functions shall show a file save dialog.
 - For export files, each line represents a card or group.
 - For mapping files, the 1st column shall be the group, the 2nd column shall be the card.
+
+### SysMLv2 file export
+
+- Add a toolbar item for exporting SysMLv2 a file named "board.sysml".
+- The SysMLv2 export shall include all elements and their relationships of the Functional View.
 
 ## Observations
 
