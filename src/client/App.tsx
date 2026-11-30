@@ -319,24 +319,26 @@ const App: React.FC<AppProps> = () => {
       <div className="flex-1 overflow-hidden pt-12 flex h-full">
         <ModelPanel
           elements={boardElements}
+          references={boardReferences}
           activeViewId={activeViewId}
           onPlace={handlePlace}
           onDelete={handleDeleteElement}
         />
         <div className="flex-1 relative min-w-0">
           {/* Add pt-12 to account for toolbar height */}
-          <BoardView
-            selectedTool={selectedTool}
-            onToolChange={handleToolSelect}
-            currentUser={user}
-            views={views}
-            activeViewId={activeViewId}
-            onViewChange={handleViewChange}
-            onPlace={handlePlace}
-            onElementAdded={setBoardElements}
-            onCardTextChanged={(id, text) => setBoardElements((prev) => prev.map((c) => c.id === id ? { ...c, text } : c))}
-            onGroupLabelChanged={(id, label) => setBoardElements((prev) => prev.map((g) => g.id === id ? { ...g, label } : g))}
-          />
+        <BoardView
+          selectedTool={selectedTool}
+          onToolChange={handleToolSelect}
+          currentUser={user}
+          views={views}
+          activeViewId={activeViewId}
+          onViewChange={handleViewChange}
+          onPlace={handlePlace}
+          onElementAdded={setBoardElements}
+          onReferencesChanged={setBoardReferences}
+          onCardTextChanged={(id, text) => setBoardElements((prev) => prev.map((c) => c.id === id ? { ...c, text } : c))}
+          onGroupLabelChanged={(id, label) => setBoardElements((prev) => prev.map((g) => g.id === id ? { ...g, label } : g))}
+        />
         </div>
       </div>
     </div>

@@ -39,6 +39,7 @@ interface BoardViewProps {
   onViewChange?: (viewId: string) => void;
   onPlace?: (elementId: string, elementType: 'card' | 'group', x: number, y: number) => void;
   onElementAdded?: (elements: Element[]) => void;
+  onReferencesChanged?: (references: ReferenceType[]) => void;
   onCardTextChanged?: (id: string, newText: string) => void;
   onGroupLabelChanged?: (id: string, newLabel: string) => void;
 }
@@ -92,6 +93,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   onViewChange,
   onPlace,
   onElementAdded,
+  onReferencesChanged,
   onCardTextChanged,
   onGroupLabelChanged,
 }) => {
@@ -287,10 +289,12 @@ export const BoardView: React.FC<BoardViewProps> = ({
       try {
         const boardService = BoardService.getInstance();
         const refs = referencesRef.current;
+        let updatedReferences: ReferenceType[] | undefined;
         for (const refId of selectedItems) {
           const ref = refs.find((r) => r.id === refId);
           if (!ref) continue;
-          await boardService.deleteReference(ref.id);
+          const result = await boardService.deleteReference(ref.id);
+          updatedReferences = result.references;
         }
         for (const connId of selectedConnectorIds) {
           const sourceCard = cardsRef.current.find(c => (c.connections || []).some((conn: { id: string }) => conn.id === connId));
@@ -300,6 +304,9 @@ export const BoardView: React.FC<BoardViewProps> = ({
           }
         }
         setReferences(prev => prev.filter(ref => !selectedItems.includes(ref.id)));
+        if (updatedReferences) {
+          onReferencesChanged?.(updatedReferences);
+        }
         setSelectedItems([]);
         setSelectedConnectorIds([]);
       } catch (err) {
@@ -308,7 +315,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedItems, selectedConnectorIds, cards, groups, references]);
+  }, [selectedItems, selectedConnectorIds, cards, groups, references, onReferencesChanged]);
 
   useEffect(() => {
     const ws = WebSocketService.getInstance();

@@ -2,10 +2,12 @@ import React from 'react';
 import type { Card } from '../../types/Card.js';
 import type { Element } from '../../types/Element.js';
 import type { Group } from '../../types/Group.js';
+import type { Reference } from '../../types/Reference.js';
 import type { View } from '../../types/View.js';
 
 interface ModelPanelProps {
   elements: Element[];
+  references: Reference[];
   activeViewId?: string;
   onPlace?: (elementId: string, elementType: 'card' | 'group', x: number, y: number) => void;
   onDelete?: (elementId: string, elementType: 'card' | 'group') => void;
@@ -13,12 +15,18 @@ interface ModelPanelProps {
 
 export const ModelPanel: React.FC<ModelPanelProps> = ({
   elements,
+  references,
   activeViewId,
   onPlace,
   onDelete,
 }) => {
   const cards = elements.filter((e): e is Card => e.elementType === 'card');
   const groups = elements.filter((e): e is Group => e.elementType === 'group');
+  const usedElementIds = new Set(
+    references
+      .filter((r) => activeViewId && r.viewId === activeViewId)
+      .map((r) => r.elementId),
+  );
   const startDrag = (elementId: string, elementType: 'card' | 'group') => (e: React.DragEvent) => {
     e.dataTransfer.setData('application/cardboard-element', JSON.stringify({ elementId, elementType }));
     e.dataTransfer.effectAllowed = 'move';
@@ -63,7 +71,12 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
             data-element-id={card.id}
             data-element-type="card"
           >
-            <span title={card.text}>{card.text}</span>
+            <span
+              title={card.text}
+              className={usedElementIds.has(card.id) ? 'font-bold' : undefined}
+            >
+              {card.text}
+            </span>
             {deleteIcon(card.id, 'card')}
           </div>
         ))}
@@ -80,7 +93,12 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
             data-element-id={group.id}
             data-element-type="group"
           >
-            <span title={group.label}>{group.label}</span>
+            <span
+              title={group.label}
+              className={usedElementIds.has(group.id) ? 'font-bold' : undefined}
+            >
+              {group.label}
+            </span>
             {deleteIcon(group.id, 'group')}
           </div>
         ))}

@@ -96,7 +96,7 @@ The application shall have the following features:
 
 - For each view the set of references of the elements in that view are stored.
 - An element can be placed on multiple views.
-- An element can be deleted in the model panel.
+- An element can be deleted in the model panel, after a confirmation from the user.
 
 ## Import / Export
 
