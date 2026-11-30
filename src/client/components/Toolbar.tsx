@@ -170,7 +170,11 @@ const Toolbar: React.FC<ToolbarProps> = ({
               >
                 <span className="flex-1 text-left">{activeViewIdProp ? viewsProp.find((v) => v.id === activeViewIdProp)?.name : ''}{viewHasUnused[activeViewIdProp ?? ''] ? ' *' : ''}</span>
                 {hasUnusedInOtherView && (
-                  <span className="material-symbols-outlined text-yellow-600" style={{ fontSize: '14px' }}>
+                  <span
+                    className="material-symbols-outlined text-yellow-600"
+                    style={{ fontSize: '14px' }}
+                    title="There are other views with unused elements"
+                  >
                     warning
                   </span>
                 )}
