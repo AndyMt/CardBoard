@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useElementSelection } from '../hooks/useElementSelection.js';
 import { UNKNOWN_USER_COLOR } from '../../shared/userColorNormalization.js';
-
-const CARD_WIDTH = 200; // px
-const LINE_HEIGHT = 20; // px
+import {
+  CARD_DEFAULT_WIDTH,
+  CARD_DEFAULT_HEIGHT,
+} from '../../shared/element-sizes.js';
 
 interface CardProps {
   id: string;
@@ -36,8 +37,8 @@ export const Card: React.FC<CardProps> = ({
   text,
   x,
   y,
-  width = CARD_WIDTH,
-  height = 45,
+  width = CARD_DEFAULT_WIDTH,
+  height = CARD_DEFAULT_HEIGHT,
   isSelected = false,
   onTextChange,
   onTextCommit,
@@ -267,8 +268,8 @@ export const Card: React.FC<CardProps> = ({
           position: 'absolute',
           right: 0,
           bottom: 0,
-          width: 16,
-          height: 16,
+          width: 8,
+          height: 8,
           borderRadius: '50%',
           zIndex: 20,
           cursor: 'nwse-resize',

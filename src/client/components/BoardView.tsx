@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import Card from './Card.js';
-import Group, { MIN_WIDTH as GROUP_MIN_WIDTH, MIN_HEIGHT as GROUP_MIN_HEIGHT } from './Group.js';
+import Group from './Group.js';
 import { ConnectionRenderer } from './ConnectionRenderer.js';
 import { Card as CardType } from '../../types/Card.js';
 import { Group as GroupType } from '../../types/Group.js';
@@ -18,6 +18,16 @@ import { ConnectorLayoutCoordinator } from '../controller/ConnectorLayoutCoordin
 import { CursorController } from '../controller/CursorController.js';
 import type { CursorPosition } from '../../types/Cursor.js';
 import { quantizeNonNegative, quantizePreciseNonNegative, quantizeScalar } from '../../shared/geometry.js';
+import {
+  CARD_DEFAULT_WIDTH,
+  CARD_DEFAULT_HEIGHT,
+  CARD_MIN_WIDTH,
+  CARD_MIN_HEIGHT,
+  GROUP_DEFAULT_WIDTH,
+  GROUP_DEFAULT_HEIGHT,
+  GROUP_MIN_WIDTH,
+  GROUP_MIN_HEIGHT,
+} from '../../shared/element-sizes.js';
 import { normalizeBoardModel, UNKNOWN_USER_COLOR } from '../../shared/userColorNormalization.js';
 
 interface BoardViewProps {
@@ -63,14 +73,11 @@ const createDefaultReference = (
   elementId,
   x: quantizeScalar(x),
   y: quantizeScalar(y),
-  width: elementType === 'card' ? 200 : 440,
-  height: elementType === 'card' ? 45 : 300,
+  width: elementType === 'card' ? CARD_DEFAULT_WIDTH : GROUP_DEFAULT_WIDTH,
+  height: elementType === 'card' ? CARD_DEFAULT_HEIGHT : GROUP_DEFAULT_HEIGHT,
   viewId,
   groupId,
 });
-
-const CARD_MIN_WIDTH = 40;
-const CARD_MIN_HEIGHT = 20;
 
 const GROUP_RESIZE_PADDING = 15;
 const GROUP_DRAG_BAR_HEIGHT = 14;
@@ -430,8 +437,8 @@ export const BoardView: React.FC<BoardViewProps> = ({
   }, []);
 
   const insideGroupRef = (gx: number, gy: number, g: ReferenceType) => {
-    const gw = g.width || 440;
-    const gh = g.height || 300;
+    const gw = g.width || GROUP_DEFAULT_WIDTH;
+    const gh = g.height || GROUP_DEFAULT_HEIGHT;
     return gx >= g.x && gx <= g.x + gw && gy >= g.y && gy <= g.y + gh;
   };
 
@@ -587,8 +594,6 @@ export const BoardView: React.FC<BoardViewProps> = ({
 
     resizeRef.current = null;
     isLocallyDraggingRef.current = false;
-
-    if (width === startSize.width && height === startSize.height) return;
 
     setReferences(prev => prev.map(r => (r.id === id ? { ...r, width, height } : r)));
     const boardService = BoardService.getInstance();
@@ -1131,8 +1136,8 @@ export const BoardView: React.FC<BoardViewProps> = ({
             text={card.text}
             x={ref?.x ?? 0}
             y={ref?.y ?? 0}
-            width={ref?.width ?? 200}
-            height={ref?.height ?? 45}
+            width={ref?.width ?? CARD_DEFAULT_WIDTH}
+            height={ref?.height ?? CARD_DEFAULT_HEIGHT}
             isSelected={isCardSelected}
             tool={selectedTool}
             onCardClick={(_id, ctrlKey) => handleCardClick(ref?.id ?? card.id, ctrlKey)}
@@ -1185,8 +1190,8 @@ export const BoardView: React.FC<BoardViewProps> = ({
             label={group.label}
             x={ref?.x ?? 0}
             y={ref?.y ?? 0}
-            width={ref?.width ?? 440}
-            height={ref?.height ?? 300}
+            width={ref?.width ?? GROUP_DEFAULT_WIDTH}
+            height={ref?.height ?? GROUP_DEFAULT_HEIGHT}
             isSelected={isGroupSelected}
             tool={selectedTool}
             onGroupClick={(_id, ctrlKey) => handleGroupClick(ref?.id ?? group.id, ctrlKey)}

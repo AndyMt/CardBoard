@@ -13,6 +13,12 @@ import type { Element } from '../types/Element.js';
 import type { Reference } from '../types/Reference.js';
 import type { View } from '../types/View.js';
 import { quantizeScalar } from '../shared/geometry.js';
+import {
+  CARD_DEFAULT_WIDTH,
+  CARD_DEFAULT_HEIGHT,
+  GROUP_DEFAULT_WIDTH,
+  GROUP_DEFAULT_HEIGHT,
+} from '../shared/element-sizes.js';
 
 interface BoardData {
   elements: unknown[];
@@ -85,8 +91,8 @@ const App: React.FC<AppProps> = () => {
   const handlePlace = useCallback(
     async (elementId: string, elementType: 'card' | 'group', x: number, y: number) => {
       if (!activeViewId) return;
-      const width = elementType === 'card' ? 200 : 440;
-      const height = elementType === 'card' ? 45 : 300;
+      const width = elementType === 'card' ? CARD_DEFAULT_WIDTH : GROUP_DEFAULT_WIDTH;
+      const height = elementType === 'card' ? CARD_DEFAULT_HEIGHT : GROUP_DEFAULT_HEIGHT;
 
       // Link a dropped card to the group it lands on: groupId is the target
       // group's elementId, stored as the sole source of truth on the reference.

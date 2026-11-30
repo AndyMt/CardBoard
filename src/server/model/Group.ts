@@ -1,9 +1,10 @@
 import { Group } from '../../types/Group.js';
-
-const DEFAULT_WIDTH = 440;
-const DEFAULT_HEIGHT = 300;
-const MIN_WIDTH = 220;
-const MIN_HEIGHT = 220;
+import {
+  GROUP_DEFAULT_WIDTH,
+  GROUP_DEFAULT_HEIGHT,
+  GROUP_MIN_WIDTH,
+  GROUP_MIN_HEIGHT,
+} from '../../shared/element-sizes.js';
 
 export class GroupModel {
   static createDefault(_x: number, _y: number, createdBy?: string, createdColor?: string): Group {
@@ -27,6 +28,6 @@ export class GroupModel {
   }
 
   static getMinSize(): { width: number; height: number } {
-    return { width: MIN_WIDTH, height: MIN_HEIGHT };
+    return { width: GROUP_MIN_WIDTH, height: GROUP_MIN_HEIGHT };
   }
 }

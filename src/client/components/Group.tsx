@@ -4,11 +4,12 @@ import ToolService from '../services/ToolService.js';
 import Card from './Card.js';
 import { Card as CardType } from '../../types/Card.js';
 import { UNKNOWN_USER_COLOR } from '../../shared/userColorNormalization.js';
-
-const DEFAULT_WIDTH = 440; // 2x2 cards + padding
-const DEFAULT_HEIGHT = 300;
-export const MIN_WIDTH = 220; // 1x1 card + padding
-export const MIN_HEIGHT = 220;
+import {
+  GROUP_DEFAULT_WIDTH,
+  GROUP_DEFAULT_HEIGHT,
+  GROUP_MIN_WIDTH,
+  GROUP_MIN_HEIGHT,
+} from '../../shared/element-sizes.js';
 
 interface GroupProps {
   id: string;
@@ -44,8 +45,8 @@ export const Group: React.FC<GroupProps> = ({
   label,
   x,
   y,
-  width = DEFAULT_WIDTH,
-  height = DEFAULT_HEIGHT,
+  width = GROUP_DEFAULT_WIDTH,
+  height = GROUP_DEFAULT_HEIGHT,
   isSelected = false,
   cards = [],
   selectedIds = [],
@@ -93,8 +94,8 @@ export const Group: React.FC<GroupProps> = ({
     top: `${y}px`,
     width: `${width}px`,
     height: `${height}px`,
-    minWidth: `${MIN_WIDTH}px`,
-    minHeight: `${MIN_HEIGHT}px`,
+    minWidth: `${GROUP_MIN_WIDTH}px`,
+    minHeight: `${GROUP_MIN_HEIGHT}px`,
     zIndex: 1,
   };
 
@@ -218,8 +219,8 @@ onClick={(e) => {
           position: 'absolute',
           right: 0,
           bottom: 0,
-          width: 16,
-          height: 16,
+          width: 8,
+          height: 8,
           borderRadius: '50%',
           zIndex: 20,
           cursor: 'nwse-resize',
