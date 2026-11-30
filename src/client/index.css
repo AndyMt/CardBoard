@@ -6,10 +6,9 @@ html {
   font-size: 80%;
 }
 
-/* Resize handle - bottom-right corner circle */
+/* Resize handle - bottom-right corner triangle */
 .resize-handle {
   background-color: #d1d5db;
-  border: 1px solid #9ca3af;
 }
 .resize-handle:hover,
 .resize-handle.active {

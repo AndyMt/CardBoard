@@ -210,7 +210,7 @@ onClick={(e) => {
       {/* Content area (cards are positioned on the canvas via their own references) */}
       <div className="flex-1" style={{ padding: '0.5rem', paddingTop: '0' }}></div>
 
-      {/* Resize handle - bottom-right corner circle */}
+      {/* Resize handle - bottom-right corner triangle */}
       <div
         data-resize-handle="group"
         onPointerDown={(e) => { e.stopPropagation(); onResizeStart?.(e, id); }}
@@ -219,9 +219,10 @@ onClick={(e) => {
           position: 'absolute',
           right: 0,
           bottom: 0,
-          width: 8,
-          height: 8,
-          borderRadius: '50%',
+          width: 12,
+          height: 12,
+          backgroundColor: '#d1d5db',
+          clipPath: 'polygon(0 100%, 100% 100%, 100% 0)',
           zIndex: 20,
           cursor: 'nwse-resize',
           touchAction: 'none',
