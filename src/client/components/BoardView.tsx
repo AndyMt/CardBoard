@@ -491,21 +491,15 @@ export const BoardView: React.FC<BoardViewProps> = ({
     if (linkedCardRefs.length === 0) {
       return { minWidth: GROUP_MIN_WIDTH, minHeight: GROUP_MIN_HEIGHT };
     }
-    let minLeft = Infinity;
-    let minTop = Infinity;
     let maxRight = -Infinity;
     let maxBottom = -Infinity;
     for (const cardRef of linkedCardRefs) {
-      minLeft = Math.min(minLeft, cardRef.x);
-      minTop = Math.min(minTop, cardRef.y);
       maxRight = Math.max(maxRight, cardRef.x + cardRef.width);
       maxBottom = Math.max(maxBottom, cardRef.y + cardRef.height);
     }
-    const contentWidth = maxRight - minLeft;
-    const contentHeight = maxBottom - minTop;
     return {
-      minWidth: Math.max(GROUP_MIN_WIDTH, contentWidth + 2 * GROUP_RESIZE_PADDING),
-      minHeight: Math.max(GROUP_MIN_HEIGHT, GROUP_DRAG_BAR_HEIGHT + GROUP_TITLE_HEIGHT + contentHeight + 2 * GROUP_RESIZE_PADDING),
+      minWidth: Math.max(GROUP_MIN_WIDTH, maxRight + GROUP_RESIZE_PADDING - ref.x),
+      minHeight: Math.max(GROUP_MIN_HEIGHT, maxBottom + GROUP_RESIZE_PADDING - ref.y),
     };
   };
 
