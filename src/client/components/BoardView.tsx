@@ -756,7 +756,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
       });
       setReferences(prev => prev.map(r => {
         if (r.id === ref.id) return { ...r, x: gx, y: gy };
-        if (movedRefs.some((m) => m.id === r.elementId)) {
+        if (movedRefs.some((m) => m.id === r.id)) {
           const u = refUpdates.find((uu) => uu.id === r.id);
           return u ? { ...r, x: u.x, y: u.y } : r;
         }
