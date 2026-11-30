@@ -1,5 +1,8 @@
 import type { Card } from '../../types/Card.js';
 import type { Group } from '../../types/Group.js';
+import type { Element } from '../../types/Element.js';
+import type { Reference } from '../../types/Reference.js';
+import type { View } from '../../types/View.js';
 
 export const SYSML_FILENAME = 'board.sysml';
 
@@ -77,11 +80,29 @@ function lowerFirst(value: string): string {
   return value.charAt(0).toLowerCase() + value.slice(1);
 }
 
-export function buildSysML(board: { cards: Card[]; groups: Group[] }): string {
-  const cards = board.cards ?? [];
-  const groups = board.groups ?? [];
+export function buildSysML(board: { elements: Element[]; references: Reference[] }, viewId?: string): string {
+  const cards = board.elements.filter((e) => e.elementType === 'card') as Card[];
+  const groups = board.elements.filter((e) => e.elementType === 'group') as Group[];
+  const references = board.references ?? [];
+
+  const relevantReferences = viewId ? references.filter((r) => r.viewId === viewId) : references;
+
+  const elementById = new Map(board.elements.map((e) => [e.id, e]));
+  const cardGroupIdByCardId = new Map<string, string>();
+  for (const ref of relevantReferences) {
+    const element = elementById.get(ref.elementId);
+    if (element && element.elementType === 'card' && ref.groupId && !cardGroupIdByCardId.has(ref.elementId)) {
+      cardGroupIdByCardId.set(ref.elementId, ref.groupId);
+    }
+  }
+
+  const viewElementIds = new Set<string>();
+  for (const ref of relevantReferences) {
+    viewElementIds.add(ref.elementId);
+  }
 
   const actions = cards
+    .filter((c) => viewElementIds.has(c.id))
     .map(parseActionCard)
     .filter((a): a is ActionCard => a !== null)
     .sort((a, b) => compareCardIDs(a.cardID, b.cardID));
@@ -135,8 +156,16 @@ export function buildSysML(board: { cards: Card[]; groups: Group[] }): string {
     }
   }
 
+  const viewGroupIds = new Set<string>();
+  for (const ref of relevantReferences) {
+    const element = elementById.get(ref.elementId);
+    if (element && element.elementType === 'group') {
+      viewGroupIds.add(ref.elementId);
+    }
+  }
+
   const groupPackages = groups
-    .filter((g) => /^\s*>/.test(g.label ?? ''))
+    .filter((g) => /^\s*>/.test(g.label ?? '') && viewGroupIds.has(g.id))
     .map((g) => ({ group: g, name: toTypeName((g.label ?? '').replace(/^\s*>\s*/, '')) }));
   const usedGroupNames = new Set<string>();
   for (const gp of groupPackages) {
@@ -173,7 +202,7 @@ export function buildSysML(board: { cards: Card[]; groups: Group[] }): string {
   for (const gp of groupPackages) {
     lines.push(`      package ${gp.name}{`);
     const members = actions
-      .filter((a) => a.card.groupId === gp.group.id)
+      .filter((a) => cardGroupIdByCardId.get(a.card.id) === gp.group.id)
       .sort((a, b) => compareCardIDs(a.cardID, b.cardID));
     for (const member of members) {
       lines.push(`         public import UseCaseActivities::overallUseCase::${member.name};`);
@@ -191,7 +220,8 @@ export async function downloadSysMLExport(): Promise<void> {
     throw new Error(`Failed to fetch board: ${response.statusText}`);
   }
   const board = await response.json();
-  const sysml = buildSysML({ cards: board.cards ?? [], groups: board.groups ?? [] });
+  const functionalView = board.views?.find((v: View) => v.type === 'Functional');
+  const sysml = buildSysML({ elements: board.elements ?? [], references: board.references ?? [] }, functionalView?.id);
   const blob = new Blob([sysml], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

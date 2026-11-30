@@ -1,11 +1,24 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import BoardView from './components/BoardView.js';
 import Toolbar from './components/Toolbar.js';
+import ModelPanel from './components/ModelPanel.js';
 import UserPicker from './components/UserPicker.js';
 import ToolService, { ToolType } from './services/ToolService.js';
 import UserService from './services/UserService.js';
 import WebSocketService from './services/WebSocketService.js';
+import BoardService from './services/BoardService.js';
+import type { UsersUpdatePayload, UserDirectoryUpdatePayload } from './services/WebSocketService.js';
 import { User } from '../types/User.js';
+import type { Element } from '../types/Element.js';
+import type { Reference } from '../types/Reference.js';
+import type { View } from '../types/View.js';
+import { quantizeScalar } from '../shared/geometry.js';
+
+interface BoardData {
+  elements: unknown[];
+  views: View[];
+  references: unknown[];
+}
 
 export interface AppProps {
   // Define props if needed
@@ -26,6 +39,122 @@ const App: React.FC<AppProps> = () => {
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
   const [suggestedName, setSuggestedName] = useState<string>('');
   const [suggestedColor, setSuggestedColor] = useState<string | null>(null);
+
+  // Board views and the currently active view (MVC: view selection is controller state)
+  const [views, setViews] = useState<View[]>([]);
+  const [activeViewId, setActiveViewId] = useState<string>('view-usecase');
+  // Full model (elements) for the left-hand model panel.
+  const [boardElements, setBoardElements] = useState<Element[]>([]);
+  const [boardReferences, setBoardReferences] = useState<Reference[]>([]);
+
+  const loadBoard = useCallback(async () => {
+    const defaultViews: View[] = [
+      { id: 'view-usecase', name: 'Usecase', type: 'Usecase', isDefault: true },
+      { id: 'view-functional', name: 'Functional', type: 'Functional' },
+    ];
+    setViews(defaultViews);
+    setActiveViewId('view-usecase');
+
+    try {
+      const response = await fetch('/api/board');
+      if (!response.ok) return;
+      const board = await response.json();
+      const serverViews: View[] = Array.isArray(board.views) ? board.views : [];
+      if (serverViews.length > 0) {
+        setViews(serverViews);
+        const defaultView = serverViews.find((v) => v.isDefault) || serverViews[0];
+        setActiveViewId(defaultView.id);
+      }
+      setBoardElements(Array.isArray(board.elements) ? board.elements : []);
+      setBoardReferences(Array.isArray(board.references) ? board.references : []);
+    } catch (err) {
+      console.error('Failed to load board:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBoard();
+  }, [loadBoard]);
+
+  const handleViewChange = useCallback((viewId: string) => {
+    setActiveViewId(viewId);
+  }, []);
+
+  // Place a model element onto the current view: create a reference (or reposition
+  // an existing one) at the drop position.
+  const handlePlace = useCallback(
+    async (elementId: string, elementType: 'card' | 'group', x: number, y: number) => {
+      if (!activeViewId) return;
+      const width = elementType === 'card' ? 200 : 440;
+      const height = elementType === 'card' ? 45 : 300;
+
+      // Link a dropped card to the group it lands on: groupId is the target
+      // group's elementId, stored as the sole source of truth on the reference.
+      // Hit-test uses raw drop coordinates (quantization only at storage) so a
+      // boundary drop is not missed.
+      let groupId: string | undefined;
+      if (elementType === 'card') {
+        const groupElementIds = new Set(
+          boardElements.filter((e) => e.elementType === 'group').map((e) => e.id),
+        );
+        const targetGroupRef = boardReferences.find(
+          (g) =>
+            groupElementIds.has(g.elementId) &&
+            g.viewId === activeViewId &&
+            x >= g.x &&
+            x <= g.x + g.width &&
+            y >= g.y &&
+            y <= g.y + g.height,
+        );
+        groupId = targetGroupRef?.elementId;
+      }
+      try {
+        const boardService = BoardService.getInstance();
+        const refId = await boardService.getNewId('ref');
+        const board = await boardService.addReference({
+          id: refId,
+          elementId,
+          x: quantizeScalar(x),
+          y: quantizeScalar(y),
+          width,
+          height,
+          viewId: activeViewId,
+          groupId,
+        });
+        setBoardElements(Array.isArray(board.elements) ? board.elements : []);
+        setBoardReferences(Array.isArray(board.references) ? board.references : []);
+      } catch (err) {
+        console.error('Failed to place element:', err);
+      }
+      window.dispatchEvent(new CustomEvent('board:changed'));
+    },
+    [activeViewId, boardElements, boardReferences],
+  );
+
+  // Delete a model element (card or group): the server removes the element and all
+  // references to it (view placements, plus connections targeting a deleted card).
+  const handleDeleteElement = useCallback(
+    async (elementId: string, elementType: 'card' | 'group') => {
+      const boardService = BoardService.getInstance();
+      try {
+        if (elementType === 'card') {
+          const { elements, references } = await boardService.deleteCard(elementId);
+          setBoardElements(elements);
+          setBoardReferences(references);
+        } else {
+          const { elements, references } = await boardService.deleteGroup(elementId);
+          setBoardElements(elements);
+          setBoardReferences(references);
+        }
+      } catch (err) {
+        console.error('Failed to delete element:', err);
+        alert(
+          `Failed to delete ${elementType}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    },
+    [],
+  );
 
   // Handle tool selection through service
   const handleToolSelect = (tool: ToolType) => {
@@ -63,19 +192,23 @@ const App: React.FC<AppProps> = () => {
     const ws = WebSocketService.getInstance();
     ws.connect();
 
-    const unsubscribeBoard = ws.onBoardUpdate(() => {
+    const unsubscribeBoard = ws.onBoardUpdate((payload) => {
       if (ws.isRecentLocalMutation()) {
         return;
+      }
+      if (payload.board) {
+        setBoardElements(Array.isArray(payload.board.elements) ? payload.board.elements : []);
+        setBoardReferences(Array.isArray(payload.board.references) ? payload.board.references : []);
       }
       window.dispatchEvent(new CustomEvent('board:changed'));
     });
 
-    const unsubscribeUsers = ws.onUsersUpdate((payload) => {
+    const unsubscribeUsers = ws.onUsersUpdate((payload: UsersUpdatePayload) => {
       setConnectedUsers(payload.count);
       setOnlineUserIds(payload.onlineUserIds ?? []);
     });
 
-    const unsubscribeDirectory = ws.onUsersDirectoryUpdate((payload) => {
+    const unsubscribeDirectory = ws.onUsersDirectoryUpdate((payload: UserDirectoryUpdatePayload) => {
       UserService.getInstance().setUsers(payload.users);
     });
 
@@ -169,18 +302,36 @@ const App: React.FC<AppProps> = () => {
         user={user}
         connectedUsers={connectedUsers}
         onlineUserIds={onlineUserIds}
+        views={views}
+        activeViewId={activeViewId}
+        onViewChange={handleViewChange}
         onDeleteUser={handleDeleteUser}
         onLogoutUser={handleLogoutUser}
       />
 
       {/* Board view takes remaining space */}
-      <div className="flex-1 overflow-hidden pt-12">
-        {/* Add pt-12 to account for toolbar height */}
-        <BoardView
-        selectedTool={selectedTool}
-        onToolChange={handleToolSelect}
-          currentUser={user}
+      <div className="flex-1 overflow-hidden pt-12 flex h-full">
+        <ModelPanel
+          elements={boardElements}
+          activeViewId={activeViewId}
+          onPlace={handlePlace}
+          onDelete={handleDeleteElement}
         />
+        <div className="flex-1 relative min-w-0">
+          {/* Add pt-12 to account for toolbar height */}
+          <BoardView
+            selectedTool={selectedTool}
+            onToolChange={handleToolSelect}
+            currentUser={user}
+            views={views}
+            activeViewId={activeViewId}
+            onViewChange={handleViewChange}
+            onPlace={handlePlace}
+            onElementAdded={setBoardElements}
+            onCardTextChanged={(id, text) => setBoardElements((prev) => prev.map((c) => c.id === id ? { ...c, text } : c))}
+            onGroupLabelChanged={(id, label) => setBoardElements((prev) => prev.map((g) => g.id === id ? { ...g, label } : g))}
+          />
+        </div>
       </div>
     </div>
   );

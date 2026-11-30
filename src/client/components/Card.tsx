@@ -26,6 +26,7 @@ interface CardProps {
   createdBy?: string;
   createdColor?: string;
   autoFocus?: boolean;
+  groupId?: string;
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -34,7 +35,7 @@ export const Card: React.FC<CardProps> = ({
   x,
   y,
   width = CARD_WIDTH,
-  height = 60,
+  height = 45,
   isSelected = false,
   onTextChange,
   onTextCommit,
@@ -49,6 +50,7 @@ export const Card: React.FC<CardProps> = ({
   createdBy,
   createdColor,
   autoFocus = false,
+  groupId,
 }) => {
   const [cardText, setCardText] = useState(text);
   const [isEditing, setIsEditing] = useState(false);
@@ -57,6 +59,8 @@ export const Card: React.FC<CardProps> = ({
   const autoFocusRef = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const [contentHeight, setContentHeight] = useState(20);
+  const prevEditingRef = useRef(false);
+  const contentMeasuredRef = useRef(false);
   const { handleMouseDown, handleMouseUp } = useElementSelection(
     id,
     onCardClick,
@@ -74,11 +78,24 @@ export const Card: React.FC<CardProps> = ({
   }, [id, isEditing, onEditingChange]);
 
   useEffect(() => {
-    const contentHeight = updateHeight();
-    if (!isEditing) {
+    if (!contentMeasuredRef.current && !isEditing && textRef.current) {
+      const measuredHeight = textRef.current.scrollHeight;
+      const measuredContentHeight = Math.max(measuredHeight, 20);
+      setContentHeight(measuredContentHeight);
+      contentMeasuredRef.current = true;
+    }
+    return () => {
+      contentMeasuredRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (prevEditingRef.current && !isEditing) {
+      // Editing just ended (user committed). Persist final height without re-measuring.
       onEditEnd?.(id, 14 + contentHeight + 8);
     }
-  }, [isEditing]);
+    prevEditingRef.current = isEditing;
+  }, [id, isEditing, contentHeight, onEditEnd]);
 
   const updateHeight = (): number => {
     if (isEditing && textareaRef.current) {
@@ -158,7 +175,7 @@ export const Card: React.FC<CardProps> = ({
       onMouseDown={(e) => { if (tool !== 'connection') handleMouseDown(e); handleCardMouseDown(e); }}
       onMouseUp={(e) => { if (tool !== 'connection') handleMouseUp(e); }}
       onClick={(e) => e.stopPropagation()}
-      className={`absolute border-2 border-solid border-gray-800 rounded-lg bg-white flex flex-col overflow-hidden card-component ${isSelected ? 'selected' : ''}`}
+      className={`absolute border-2 border-solid ${groupId ? 'border-gray-500' : 'border-gray-800'} rounded-lg bg-white flex flex-col overflow-hidden card-component ${isSelected ? 'selected' : ''}`}
     >
       {/* Drag handle - 8px visible bar, 14px active area */}
       <div

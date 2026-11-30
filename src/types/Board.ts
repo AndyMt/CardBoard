@@ -1,8 +1,10 @@
-import { Card } from './Card.js';
-import { Group } from './Group.js';
+import type { Element } from './Element.js';
+import type { View } from './View.js';
+import type { Reference } from './Reference.js';
 
 export interface Board {
-  cards: Card[];
-  groups: Group[];
-  groupCards: Array<{ groupId: string; cardId: string }>;
+  elements: Element[];
+  views: View[];
+  references: Reference[];
+  version?: string;
 }
