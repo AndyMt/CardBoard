@@ -22,6 +22,8 @@ interface CardProps {
   onCardClick?: (id: string, ctrlKey: boolean) => void;
   onCardMouseDown?: (id: string) => void;
   onDragStart?: (e: React.PointerEvent, id: string, type: 'card' | 'group') => void;
+  onResizeStart?: (e: React.PointerEvent, id: string) => void;
+  isResizing?: boolean;
   tool?: string;
   createdBy?: string;
   createdColor?: string;
@@ -46,6 +48,8 @@ export const Card: React.FC<CardProps> = ({
   onCardClick,
   onCardMouseDown,
   onDragStart,
+  onResizeStart,
+  isResizing = false,
   tool = 'select',
   createdBy,
   createdColor,
@@ -253,6 +257,26 @@ export const Card: React.FC<CardProps> = ({
           </div>
         )}
       </div>
+
+      {/* Resize handle - bottom-right corner circle */}
+      <div
+        data-resize-handle="card"
+        onPointerDown={(e) => { e.stopPropagation(); onResizeStart?.(e, id); }}
+        onMouseDown={(e) => e.stopPropagation()}
+        style={{
+          position: 'absolute',
+          right: 0,
+          bottom: 0,
+          width: 16,
+          height: 16,
+          borderRadius: '50%',
+          zIndex: 20,
+          cursor: 'nwse-resize',
+          touchAction: 'none',
+          userSelect: 'none',
+        }}
+        className={`resize-handle ${isResizing ? 'active' : ''}`}
+      ></div>
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import Card from './Card.js';
-import Group from './Group.js';
+import Group, { MIN_WIDTH as GROUP_MIN_WIDTH, MIN_HEIGHT as GROUP_MIN_HEIGHT } from './Group.js';
 import { ConnectionRenderer } from './ConnectionRenderer.js';
 import { Card as CardType } from '../../types/Card.js';
 import { Group as GroupType } from '../../types/Group.js';
@@ -13,6 +13,7 @@ import BoardService from '../services/BoardService.js';
 import WebSocketService from '../services/WebSocketService.js';
 import UserService from '../services/UserService.js';
 import { ElementSelectionController } from '../controller/ElementSelectionController.js';
+import { ElementResizeController } from '../controller/ElementResizeController.js';
 import { ConnectorLayoutCoordinator } from '../controller/ConnectorLayoutCoordinator.js';
 import { CursorController } from '../controller/CursorController.js';
 import type { CursorPosition } from '../../types/Cursor.js';
@@ -68,6 +69,13 @@ const createDefaultReference = (
   groupId,
 });
 
+const CARD_MIN_WIDTH = 40;
+const CARD_MIN_HEIGHT = 20;
+
+const GROUP_RESIZE_PADDING = 15;
+const GROUP_DRAG_BAR_HEIGHT = 14;
+const GROUP_TITLE_HEIGHT = 20;
+
 export const BoardView: React.FC<BoardViewProps> = ({
   selectedTool,
   onToolChange,
@@ -115,6 +123,14 @@ export const BoardView: React.FC<BoardViewProps> = ({
     startPos: Map<string, { x: number; y: number }>;
     hasMoved: boolean;
     wasAlreadySelected: boolean;
+  } | null>(null);
+  const resizeRef = useRef<{
+    id: string | null;
+    type: 'card' | 'group' | null;
+    startClient: { x: number; y: number };
+    startSize: { width: number; height: number };
+    minWidth: number;
+    minHeight: number;
   } | null>(null);
   let rafRef = useRef<number | null>(null);
   const [autoFocusId, setAutoFocusId] = useState<string | null>(null);
@@ -301,14 +317,14 @@ export const BoardView: React.FC<BoardViewProps> = ({
       if (isLocallyDraggingRef.current) return;
       if (!payload) return;
       setReferences(prev => prev.map(c => {
-        const live = (payload.cards as { id: string; x: number; y: number }[]).find((lc) => lc.id === c.id);
-        if (live) return { ...c, x: live.x, y: live.y };
-        return c;
+        const live = (payload.cards as { id: string; x: number; y: number; width?: number; height?: number }[]).find((lc) => lc.id === c.id);
+        if (!live) return c;
+        return { ...c, x: live.x, y: live.y, ...(live.width !== undefined ? { width: live.width } : {}), ...(live.height !== undefined ? { height: live.height } : {}) };
       }));
       setReferences(prev => prev.map(g => {
-        const live = (payload.groups as { id: string; x: number; y: number }[]).find((lg) => lg.id === g.id);
-        if (live) return { ...g, x: live.x, y: live.y };
-        return g;
+        const live = (payload.groups as { id: string; x: number; y: number; width?: number; height?: number }[]).find((lg) => lg.id === g.id);
+        if (!live) return g;
+        return { ...g, x: live.x, y: live.y, ...(live.width !== undefined ? { width: live.width } : {}), ...(live.height !== undefined ? { height: live.height } : {}) };
       }));
     });
 
@@ -326,12 +342,20 @@ export const BoardView: React.FC<BoardViewProps> = ({
   }, [viewsProp, references]);
 
   useEffect(() => {
-    const handleMove = (e: globalThis.PointerEvent) => handleDragMove(e);
-    const handleUp = (e: globalThis.PointerEvent) => handleDragEnd(e);
+    const handleMove = (e: globalThis.PointerEvent) => {
+      if (resizeRef.current) return handleResizeMove(e);
+      return handleDragMove(e);
+    };
+    const handleUp = (e: globalThis.PointerEvent) => {
+      if (resizeRef.current) return handleResizeEnd(e);
+      return handleDragEnd(e);
+    };
     const handleCancel = () => {
       const drag = dragRef.current;
-      if (!drag) return;
+      const resize = resizeRef.current;
+      if (!drag && !resize) return;
       dragRef.current = null;
+      resizeRef.current = null;
       isLocallyDraggingRef.current = false;
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -451,6 +475,124 @@ export const BoardView: React.FC<BoardViewProps> = ({
       (cardEl as any)._pendingSelection = { id: referenceId, ctrlKey: e.ctrlKey };
     }
     emitLivePreview();
+  };
+
+  const computeGroupResizeMinimums = (ref: ReferenceType): { minWidth: number; minHeight: number } => {
+    const linkedCardRefs = referencesRef.current.filter(
+      (r) => elementTypeRef.current.get(r.elementId) === 'card' && r.groupId === ref.elementId,
+    );
+    if (linkedCardRefs.length === 0) {
+      return { minWidth: GROUP_MIN_WIDTH, minHeight: GROUP_MIN_HEIGHT };
+    }
+    let minLeft = Infinity;
+    let minTop = Infinity;
+    let maxRight = -Infinity;
+    let maxBottom = -Infinity;
+    for (const cardRef of linkedCardRefs) {
+      minLeft = Math.min(minLeft, cardRef.x);
+      minTop = Math.min(minTop, cardRef.y);
+      maxRight = Math.max(maxRight, cardRef.x + cardRef.width);
+      maxBottom = Math.max(maxBottom, cardRef.y + cardRef.height);
+    }
+    const contentWidth = maxRight - minLeft;
+    const contentHeight = maxBottom - minTop;
+    return {
+      minWidth: Math.max(GROUP_MIN_WIDTH, contentWidth + 2 * GROUP_RESIZE_PADDING),
+      minHeight: Math.max(GROUP_MIN_HEIGHT, GROUP_DRAG_BAR_HEIGHT + GROUP_TITLE_HEIGHT + contentHeight + 2 * GROUP_RESIZE_PADDING),
+    };
+  };
+
+  const handleResizeStart = (e: React.PointerEvent, referenceId: string, type: 'card' | 'group') => {
+    if (selectedTool === 'connection') return;
+    e.stopPropagation();
+    const board = boardContainerRef.current;
+    if (!board) return;
+    const boardRect = board.getBoundingClientRect();
+    const startClient = { x: e.clientX - boardRect.left + board.scrollLeft, y: e.clientY - boardRect.top + board.scrollTop };
+
+    const refs = referencesRef.current;
+    const ref = refs.find((r) => r.id === referenceId);
+    if (!ref) return;
+
+    let minWidth = CARD_MIN_WIDTH;
+    let minHeight = CARD_MIN_HEIGHT;
+    if (type === 'group') {
+      const mins = computeGroupResizeMinimums(ref);
+      minWidth = mins.minWidth;
+      minHeight = mins.minHeight;
+    }
+
+    resizeRef.current = { id: referenceId, type, startClient, startSize: { width: ref.width, height: ref.height }, minWidth, minHeight };
+    isLocallyDraggingRef.current = true;
+  };
+
+  const emitLiveResize = (width: number, height: number) => {
+    const ws = WebSocketService.getInstance();
+    if (!ws.isConnected()) return;
+    const resize = resizeRef.current;
+    if (!resize || !isLocallyDraggingRef.current) return;
+    const { id } = resize;
+    if (!id) return;
+    const ref = referencesRef.current.find((r) => r.id === id);
+    if (!ref) return;
+    const et = elementTypeRef.current.get(ref.elementId);
+    if (et === 'card') {
+      ws.emitLiveDrag({ cards: [{ id, x: ref.x, y: ref.y, width, height }], groups: [] });
+    } else if (et === 'group') {
+      ws.emitLiveDrag({ cards: [], groups: [{ id, x: ref.x, y: ref.y, width, height }] });
+    }
+  };
+
+  const handleResizeMove = (e: globalThis.PointerEvent) => {
+    const resize = resizeRef.current;
+    if (!resize) return;
+    const { id, startClient, startSize } = resize;
+    if (!id) return;
+    const board = boardContainerRef.current;
+    if (!board) return;
+    const boardRect = board.getBoundingClientRect();
+    const clientX = e.clientX - boardRect.left + board.scrollLeft;
+    const clientY = e.clientY - boardRect.top + board.scrollTop;
+    const dx = clientX - startClient.x;
+    const dy = clientY - startClient.y;
+
+    const { width, height } = new ElementResizeController().computeDragSize(startSize.width, startSize.height, dx, dy, resize.minWidth, resize.minHeight);
+
+    setReferences(prev => prev.map(r => {
+      if (r.id !== id) return r;
+      return { ...r, width, height };
+    }));
+
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      emitLiveResize(width, height);
+    });
+  };
+
+  const handleResizeEnd = async (e: globalThis.PointerEvent) => {
+    const resize = resizeRef.current;
+    if (!resize) return;
+    const { id, startClient, startSize } = resize;
+    if (!id) return;
+    const board = boardContainerRef.current;
+    if (!board) return;
+    const boardRect = board.getBoundingClientRect();
+    const clientX = e.clientX - boardRect.left + board.scrollLeft;
+    const clientY = e.clientY - boardRect.top + board.scrollTop;
+    const dx = clientX - startClient.x;
+    const dy = clientY - startClient.y;
+
+    const { width, height } = new ElementResizeController().computeDropSize(startSize.width, startSize.height, dx, dy, resize.minWidth, resize.minHeight);
+
+    resizeRef.current = null;
+    isLocallyDraggingRef.current = false;
+
+    if (width === startSize.width && height === startSize.height) return;
+
+    setReferences(prev => prev.map(r => (r.id === id ? { ...r, width, height } : r)));
+    const boardService = BoardService.getInstance();
+    await boardService.updateReference(id, { width, height }).catch(err => console.error('Failed to update element size:', err));
   };
 
   const handleDragMove = (e: globalThis.PointerEvent) => {
@@ -996,6 +1138,8 @@ export const BoardView: React.FC<BoardViewProps> = ({
             onCardClick={(_id, ctrlKey) => handleCardClick(ref?.id ?? card.id, ctrlKey)}
             onSelect={(_id, ctrlKey) => handleSelect(ref?.id ?? card.id, ctrlKey)}
             onDragStart={(e) => handleDragStart(e, ref?.id ?? card.id, 'card')}
+            onResizeStart={(e) => handleResizeStart(e, ref?.id ?? card.id, 'card')}
+            isResizing={resizeRef.current?.id === ref?.id && resizeRef.current?.type === 'card'}
             onCardMouseDown={(id) => {
               if (selectedTool === 'connection') {
                 setConnectionSourceId(id);
@@ -1048,6 +1192,8 @@ export const BoardView: React.FC<BoardViewProps> = ({
             onGroupClick={(_id, ctrlKey) => handleGroupClick(ref?.id ?? group.id, ctrlKey)}
             onSelect={(_id, ctrlKey) => handleSelect(ref?.id ?? group.id, ctrlKey)}
             onDragStart={(e) => handleDragStart(e, ref?.id ?? group.id, 'group')}
+            onResizeStart={(e) => handleResizeStart(e, ref?.id ?? group.id, 'group')}
+            isResizing={resizeRef.current?.id === ref?.id && resizeRef.current?.type === 'group'}
             onLabelChange={handleGroupLabelChange}
             onLabelCommit={handleGroupLabelCommit}
             onEditingChange={handleGroupEditingChange}

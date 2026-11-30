@@ -22,8 +22,8 @@ export const USERS_DIRECTORY_UPDATE_EVENT = 'users:directory';
 export const LIVE_DRAG_EVENT = 'live:drag';
 
 export interface LiveUpdatePayload {
-  cards: { id: string; x: number; y: number }[];
-  groups: { id: string; x: number; y: number }[];
+  cards: { id: string; x: number; y: number; width?: number; height?: number }[];
+  groups: { id: string; x: number; y: number; width?: number; height?: number }[];
 }
 
 export interface BoardUpdatePayload {
@@ -40,8 +40,8 @@ export interface UserDirectoryUpdatePayload {
 }
 
 export interface LiveDragPayload {
-  cards: { id: string; x: number; y: number }[];
-  groups: { id: string; x: number; y: number }[];
+  cards: { id: string; x: number; y: number; width?: number; height?: number }[];
+  groups: { id: string; x: number; y: number; width?: number; height?: number }[];
 }
 
 export class WebSocketController {

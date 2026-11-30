@@ -7,8 +7,8 @@ import { UNKNOWN_USER_COLOR } from '../../shared/userColorNormalization.js';
 
 const DEFAULT_WIDTH = 440; // 2x2 cards + padding
 const DEFAULT_HEIGHT = 300;
-const MIN_WIDTH = 220; // 1x1 card + padding
-const MIN_HEIGHT = 220;
+export const MIN_WIDTH = 220; // 1x1 card + padding
+export const MIN_HEIGHT = 220;
 
 interface GroupProps {
   id: string;
@@ -31,6 +31,8 @@ interface GroupProps {
   onCardTextCommit?: (id: string, newText: string) => void;
   onCardEditingChange?: (id: string, editing: boolean) => void;
   onDragStart?: (e: React.PointerEvent, id: string, type: 'card' | 'group') => void;
+  onResizeStart?: (e: React.PointerEvent, id: string) => void;
+  isResizing?: boolean;
   createdBy?: string;
   createdColor?: string;
   autoFocus?: boolean;
@@ -58,6 +60,8 @@ export const Group: React.FC<GroupProps> = ({
   onCardTextCommit,
   onCardEditingChange,
   onDragStart,
+  onResizeStart,
+  isResizing = false,
   createdBy,
   createdColor,
   autoFocus = false,
@@ -204,6 +208,26 @@ onClick={(e) => {
       
       {/* Content area (cards are positioned on the canvas via their own references) */}
       <div className="flex-1" style={{ padding: '0.5rem', paddingTop: '0' }}></div>
+
+      {/* Resize handle - bottom-right corner circle */}
+      <div
+        data-resize-handle="group"
+        onPointerDown={(e) => { e.stopPropagation(); onResizeStart?.(e, id); }}
+        onMouseDown={(e) => e.stopPropagation()}
+        style={{
+          position: 'absolute',
+          right: 0,
+          bottom: 0,
+          width: 16,
+          height: 16,
+          borderRadius: '50%',
+          zIndex: 20,
+          cursor: 'nwse-resize',
+          touchAction: 'none',
+          userSelect: 'none',
+        }}
+        className={`resize-handle ${isResizing ? 'active' : ''}`}
+      ></div>
     </div>
   );
 };
