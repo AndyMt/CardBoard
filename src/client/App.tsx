@@ -322,6 +322,7 @@ const App: React.FC<AppProps> = () => {
         <ModelPanel
           elements={boardElements}
           references={boardReferences}
+          views={views}
           activeViewId={activeViewId}
           onPlace={handlePlace}
           onDelete={handleDeleteElement}

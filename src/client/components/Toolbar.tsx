@@ -6,6 +6,7 @@ import type { Reference } from '../../types/Reference.js';
 import UserService from '../services/UserService.js';
 import { downloadBoardExport, type ExportType } from '../services/ExportService.js';
 import { downloadSysMLExport } from '../services/exportServiceSysML.js';
+import { computeUsedElementIds, getAllEligibleElementIds } from '../../shared/viewCriteria.js';
 
 // Define tool types
 export type ToolType = 'select' | 'card' | 'group' | 'connection';
@@ -78,10 +79,9 @@ const Toolbar: React.FC<ToolbarProps> = ({
   const viewHasUnused = useMemo(() => {
     const map: Record<string, boolean> = {};
     for (const view of viewsProp) {
-      const usedIds = new Set(
-        referencesProp.filter((r) => r.viewId === view.id).map((r) => r.elementId),
-      );
-      map[view.id] = elementsProp.some((e) => !usedIds.has(e.id));
+      const usedIds = computeUsedElementIds(elementsProp, referencesProp, view.id, view.type);
+      const allEligibleIds = getAllEligibleElementIds(elementsProp, view.type);
+      map[view.id] = Array.from(allEligibleIds).some((id) => !usedIds.has(id));
     }
     return map;
   }, [elementsProp, referencesProp, viewsProp]);

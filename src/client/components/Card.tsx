@@ -268,8 +268,8 @@ export const Card: React.FC<CardProps> = ({
           position: 'absolute',
           right: 0,
           bottom: 0,
-          width: 12
-          height: 12
+          width: 12,
+          height: 12,
           backgroundColor: '#d1d5db',
           clipPath: 'polygon(0 100%, 100% 100%, 100% 0)',
           zIndex: 20,

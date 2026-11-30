@@ -4,10 +4,12 @@ import type { Element } from '../../types/Element.js';
 import type { Group } from '../../types/Group.js';
 import type { Reference } from '../../types/Reference.js';
 import type { View } from '../../types/View.js';
+import { computeUsedElementIds } from '../../shared/viewCriteria.js';
 
 interface ModelPanelProps {
   elements: Element[];
   references: Reference[];
+  views: View[];
   activeViewId?: string;
   onPlace?: (elementId: string, elementType: 'card' | 'group', x: number, y: number) => void;
   onDelete?: (elementId: string, elementType: 'card' | 'group') => void;
@@ -16,17 +18,16 @@ interface ModelPanelProps {
 export const ModelPanel: React.FC<ModelPanelProps> = ({
   elements,
   references,
+  views,
   activeViewId,
   onPlace,
   onDelete,
 }) => {
   const cards = elements.filter((e): e is Card => e.elementType === 'card');
   const groups = elements.filter((e): e is Group => e.elementType === 'group');
-  const usedElementIds = new Set(
-    references
-      .filter((r) => activeViewId && r.viewId === activeViewId)
-      .map((r) => r.elementId),
-  );
+  const activeView = views.find((v) => v.id === activeViewId);
+  const viewType = activeView?.type;
+  const usedElementIds = computeUsedElementIds(elements, references, activeViewId, viewType);
   const startDrag = (elementId: string, elementType: 'card' | 'group') => (e: React.DragEvent) => {
     e.dataTransfer.setData('application/cardboard-element', JSON.stringify({ elementId, elementType }));
     e.dataTransfer.effectAllowed = 'move';
