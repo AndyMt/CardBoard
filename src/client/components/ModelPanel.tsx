@@ -73,7 +73,7 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
           >
             <span
               title={card.text}
-              className={usedElementIds.has(card.id) ? 'font-bold' : undefined}
+              className={usedElementIds.has(card.id) ? 'font-semibold' : undefined}
             >
               {card.text}
             </span>
@@ -95,7 +95,7 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
           >
             <span
               title={group.label}
-              className={usedElementIds.has(group.id) ? 'font-bold' : undefined}
+              className={usedElementIds.has(group.id) ? 'font-semibold' : undefined}
             >
               {group.label}
             </span>

@@ -24,7 +24,7 @@ The application shall have the following features:
 - for card or group when clicking into some empty area shall place the element at that position and go right into edit mode.
 - indicator how many users are currently on the board is shown in the toolbar in the top right corner.
 - the model of available cards an groups shall be shown on the left side.
-- the toolbar shall allow to select 2 views: Usecase and Functional.
+- the toolbar shall allow to select the view type
 - the user shall be able to drag and drop elements from the model panel onto a view.
 
 ## Collaborative mode
@@ -65,6 +65,7 @@ The application shall have the following features:
 - border shall be 1.33px dotted.
 - Text label to centered on the top border line.
 - moving a group shall move all cards within it.
+- there are 2 types of group elements: Usecase and FunctionalGroup
 
 ## Select and moving elements
 
@@ -94,9 +95,12 @@ The application shall have the following features:
 
 ## View concept
 
+- There shall be view types: Usecase and Functional.
 - For each view the set of references of the elements in that view are stored.
 - An element can be placed on multiple views.
 - An element can be deleted in the model panel, after a confirmation from the user.
+- In the Usecase view cards and usecase groups shall be shown in the model panel.
+- In the Functional view cards and functional groups shall be shown in the model panel.
 
 ## Import / Export
 

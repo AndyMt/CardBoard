@@ -310,6 +310,8 @@ const App: React.FC<AppProps> = () => {
         onlineUserIds={onlineUserIds}
         views={views}
         activeViewId={activeViewId}
+        elements={boardElements}
+        references={boardReferences}
         onViewChange={handleViewChange}
         onDeleteUser={handleDeleteUser}
         onLogoutUser={handleLogoutUser}
