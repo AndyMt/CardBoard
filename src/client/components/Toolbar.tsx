@@ -193,7 +193,16 @@ const Toolbar: React.FC<ToolbarProps> = ({
                       }}
                       className={`w-full text-left px-3 py-1.5 text-sm ${v.id === activeViewIdProp ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-700 hover:bg-gray-100'}`}
                     >
-                      {v.name}{viewHasUnused[v.id] ? ' *' : ''}
+                      {v.name}
+                      {viewHasUnused[v.id] && (
+                        <span
+                          className="material-symbols-outlined text-yellow-600"
+                          style={{ fontSize: '14px' }}
+                          title="There are other views with unused elements"
+                        >
+                          warning
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
