@@ -138,6 +138,8 @@ export const BoardView: React.FC<BoardViewProps> = ({
     startSize: { width: number; height: number };
     minWidth: number;
     minHeight: number;
+    groupRefId: string | null;
+    groupStartSize: { width: number; height: number } | null;
   } | null>(null);
   let rafRef = useRef<number | null>(null);
   const [autoFocusId, setAutoFocusId] = useState<string | null>(null);
@@ -503,6 +505,24 @@ export const BoardView: React.FC<BoardViewProps> = ({
     };
   };
 
+  const computeGroupTargetSize = (
+    cardWidth: number,
+    cardHeight: number,
+    cardX: number,
+    cardY: number,
+    groupRef: ReferenceType,
+    groupStartSize: { width: number; height: number } | null,
+  ): { width: number; height: number } => {
+    const floorWidth = groupStartSize?.width ?? groupRef.width;
+    const floorHeight = groupStartSize?.height ?? groupRef.height;
+    const needWidth = cardX + cardWidth + GROUP_RESIZE_PADDING - groupRef.x;
+    const needHeight = cardY + cardHeight + GROUP_RESIZE_PADDING - groupRef.y;
+    return {
+      width: Math.max(floorWidth, GROUP_MIN_WIDTH, quantizeScalar(needWidth)),
+      height: Math.max(floorHeight, GROUP_MIN_HEIGHT, quantizeScalar(needHeight)),
+    };
+  };
+
   const handleResizeStart = (e: React.PointerEvent, referenceId: string, type: 'card' | 'group') => {
     if (selectedTool === 'connection') return;
     e.stopPropagation();
@@ -517,13 +537,21 @@ export const BoardView: React.FC<BoardViewProps> = ({
 
     let minWidth = CARD_MIN_WIDTH;
     let minHeight = CARD_MIN_HEIGHT;
+    let groupRefId: string | null = null;
+    let groupStartSize: { width: number; height: number } | null = null;
     if (type === 'group') {
       const mins = computeGroupResizeMinimums(ref);
       minWidth = mins.minWidth;
       minHeight = mins.minHeight;
+    } else if (ref.groupId) {
+      const groupRef = refs.find((r) => r.elementId === ref.groupId && elementTypeRef.current.get(r.elementId) === 'group');
+      if (groupRef) {
+        groupRefId = groupRef.id;
+        groupStartSize = { width: groupRef.width, height: groupRef.height };
+      }
     }
 
-    resizeRef.current = { id: referenceId, type, startClient, startSize: { width: ref.width, height: ref.height }, minWidth, minHeight };
+    resizeRef.current = { id: referenceId, type, startClient, startSize: { width: ref.width, height: ref.height }, minWidth, minHeight, groupRefId, groupStartSize };
     isLocallyDraggingRef.current = true;
   };
 
@@ -564,6 +592,21 @@ export const BoardView: React.FC<BoardViewProps> = ({
       return { ...r, width, height };
     }));
 
+    // Local UI feedback only: grow/shrink the group to contain the resized card (safe area padding).
+    // The group never shrinks below its size at the start of this resize. Group changes are NOT
+    // emitted live to remote sessions; they are persisted on drop.
+    if (resize.type === 'card' && resize.groupRefId && resize.groupStartSize) {
+      const cardRef = referencesRef.current.find((ref) => ref.id === id);
+      const groupRef = referencesRef.current.find((ref) => ref.id === resize.groupRefId);
+      if (cardRef && groupRef) {
+        const target = computeGroupTargetSize(width, height, cardRef.x, cardRef.y, groupRef, resize.groupStartSize);
+        setReferences(prev => prev.map(r => {
+          if (r.id !== groupRef.id) return r;
+          return { ...r, width: target.width, height: target.height };
+        }));
+      }
+    }
+
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
@@ -586,12 +629,36 @@ export const BoardView: React.FC<BoardViewProps> = ({
 
     const { width, height } = new ElementResizeController().computeDropSize(startSize.width, startSize.height, dx, dy, resize.minWidth, resize.minHeight);
 
+    const groupRefId = resize.groupRefId;
+    const groupStartSize = resize.groupStartSize;
+
     resizeRef.current = null;
     isLocallyDraggingRef.current = false;
 
     setReferences(prev => prev.map(r => (r.id === id ? { ...r, width, height } : r)));
+
     const boardService = BoardService.getInstance();
-    await boardService.updateReference(id, { width, height }).catch(err => console.error('Failed to update element size:', err));
+    const refUpdates: Array<{ id: string } & Partial<ReferenceType>> = [{ id, width, height }];
+
+    // Persist card + group together. The group target size is floored at its size at resize start,
+    // so shrinking the card shrinks the group back toward (but not below) its original size.
+    if (resize.type === 'card' && groupRefId && groupStartSize) {
+      const cardRef = referencesRef.current.find((ref) => ref.id === id);
+      const groupRef = referencesRef.current.find((ref) => ref.id === groupRefId);
+      if (cardRef && groupRef) {
+        // Use the final (drop) card size; referencesRef.current may be one tick stale, but x/y/groupId are stable during resize.
+        const target = computeGroupTargetSize(width, height, cardRef.x, cardRef.y, groupRef, groupStartSize);
+        setReferences(prev => prev.map(r => {
+          if (r.id !== groupRef.id) return r;
+          return { ...r, width: target.width, height: target.height };
+        }));
+        if (target.width !== groupStartSize.width || target.height !== groupStartSize.height) {
+          refUpdates.push({ id: groupRefId, width: target.width, height: target.height });
+        }
+      }
+    }
+
+    await boardService.batchUpdate({ references: refUpdates }).catch(err => console.error('Failed to update element size:', err));
   };
 
   const handleDragMove = (e: globalThis.PointerEvent) => {
@@ -784,15 +851,41 @@ export const BoardView: React.FC<BoardViewProps> = ({
     const refId = refByElementId.get(id);
     if (refId) {
       setReferences(prev => prev.map(ref => (ref.id === refId ? { ...ref, height } : ref)));
+      // Local UI feedback only: grow the group to contain the taller card (safe area padding).
+      // Group growth is NOT emitted live to remote sessions; it is persisted on edit end.
+      const cardRef = referencesRef.current.find((ref) => ref.id === refId);
+      const groupRef = cardRef && cardRef.groupId ? referencesRef.current.find((ref) => ref.elementId === cardRef.groupId && elementTypeRef.current.get(ref.elementId) === 'group') : undefined;
+      if (cardRef && groupRef) {
+        // No resize session for text edits, so the floor is the group's current size (only grow).
+        const target = computeGroupTargetSize(cardRef.width, height, cardRef.x, cardRef.y, groupRef, null);
+        setReferences(prev => prev.map(r => {
+          if (r.id !== groupRef.id) return r;
+          return { ...r, width: target.width, height: target.height };
+        }));
+      }
     }
   };
 
   const handleCardEditEnd = (id: string, height: number) => {
     const boardService = BoardService.getInstance();
     const refId = refByElementId.get(id);
-    if (refId) {
-      boardService.updateReference(refId, { height }).catch(err => console.error('Failed to update card height:', err));
+    if (!refId) return;
+    const cardRef = referencesRef.current.find((ref) => ref.id === refId);
+    const groupRef = cardRef && cardRef.groupId ? referencesRef.current.find((ref) => ref.elementId === cardRef.groupId && elementTypeRef.current.get(ref.elementId) === 'group') : undefined;
+    const refUpdates: Array<{ id: string } & Partial<ReferenceType>> = [{ id: refId, height }];
+
+    // Persist card height + group growth together. Text edits only grow the group (floor = current size).
+    if (groupRef) {
+      const target = computeGroupTargetSize(cardRef.width, height, cardRef.x, cardRef.y, groupRef, null);
+      setReferences(prev => prev.map(r => {
+        if (r.id !== groupRef.id) return r;
+        return { ...r, width: target.width, height: target.height };
+      }));
+      if (target.width !== groupRef.width || target.height !== groupRef.height) {
+        refUpdates.push({ id: groupRef.id, width: target.width, height: target.height });
+      }
     }
+    boardService.batchUpdate({ references: refUpdates }).catch(err => console.error('Failed to update element size:', err));
   };
 
   const handleCardEditingChange = (id: string, editing: boolean) => {
