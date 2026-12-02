@@ -4,11 +4,12 @@ import ToolService from '../services/ToolService.js';
 import Card from './Card.js';
 import { Card as CardType } from '../../types/Card.js';
 import { UNKNOWN_USER_COLOR } from '../../shared/userColorNormalization.js';
-
-const DEFAULT_WIDTH = 440; // 2x2 cards + padding
-const DEFAULT_HEIGHT = 300;
-const MIN_WIDTH = 220; // 1x1 card + padding
-const MIN_HEIGHT = 220;
+import {
+  GROUP_DEFAULT_WIDTH,
+  GROUP_DEFAULT_HEIGHT,
+  GROUP_MIN_WIDTH,
+  GROUP_MIN_HEIGHT,
+} from '../../shared/element-sizes.js';
 
 interface GroupProps {
   id: string;
@@ -31,6 +32,8 @@ interface GroupProps {
   onCardTextCommit?: (id: string, newText: string) => void;
   onCardEditingChange?: (id: string, editing: boolean) => void;
   onDragStart?: (e: React.PointerEvent, id: string, type: 'card' | 'group') => void;
+  onResizeStart?: (e: React.PointerEvent, id: string) => void;
+  isResizing?: boolean;
   createdBy?: string;
   createdColor?: string;
   autoFocus?: boolean;
@@ -42,8 +45,8 @@ export const Group: React.FC<GroupProps> = ({
   label,
   x,
   y,
-  width = DEFAULT_WIDTH,
-  height = DEFAULT_HEIGHT,
+  width = GROUP_DEFAULT_WIDTH,
+  height = GROUP_DEFAULT_HEIGHT,
   isSelected = false,
   cards = [],
   selectedIds = [],
@@ -58,6 +61,8 @@ export const Group: React.FC<GroupProps> = ({
   onCardTextCommit,
   onCardEditingChange,
   onDragStart,
+  onResizeStart,
+  isResizing = false,
   createdBy,
   createdColor,
   autoFocus = false,
@@ -89,8 +94,8 @@ export const Group: React.FC<GroupProps> = ({
     top: `${y}px`,
     width: `${width}px`,
     height: `${height}px`,
-    minWidth: `${MIN_WIDTH}px`,
-    minHeight: `${MIN_HEIGHT}px`,
+    minWidth: `${GROUP_MIN_WIDTH}px`,
+    minHeight: `${GROUP_MIN_HEIGHT}px`,
     zIndex: 1,
   };
 
@@ -204,6 +209,27 @@ onClick={(e) => {
       
       {/* Content area (cards are positioned on the canvas via their own references) */}
       <div className="flex-1" style={{ padding: '0.5rem', paddingTop: '0' }}></div>
+
+      {/* Resize handle - bottom-right corner triangle */}
+      <div
+        data-resize-handle="group"
+        onPointerDown={(e) => { e.stopPropagation(); onResizeStart?.(e, id); }}
+        onMouseDown={(e) => e.stopPropagation()}
+        style={{
+          position: 'absolute',
+          right: 0,
+          bottom: 0,
+          width: 12,
+          height: 12,
+          backgroundColor: '#d1d5db',
+          clipPath: 'polygon(0 100%, 100% 100%, 100% 0)',
+          zIndex: 20,
+          cursor: 'nwse-resize',
+          touchAction: 'none',
+          userSelect: 'none',
+        }}
+        className={`resize-handle ${isResizing ? 'active' : ''}`}
+      ></div>
     </div>
   );
 };

@@ -85,7 +85,7 @@ export class BoardModelManager {
   }
 
   removeReferencesForElement(elementId: string): void {
-    this.board.references = this.board.references.filter((r) => r.elementId === elementId);
+    this.board.references = this.board.references.filter((r) => r.elementId !== elementId);
     this.board.lastUpdated = new Date().toISOString();
   }
 

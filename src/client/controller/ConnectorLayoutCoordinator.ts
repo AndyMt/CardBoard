@@ -14,6 +14,7 @@ import {
   type Rect,
   type Side,
 } from '../../shared/geometry.js';
+import { CARD_DEFAULT_WIDTH, CARD_DEFAULT_HEIGHT } from '../../shared/element-sizes.js';
 
 export interface ConnectorRoute {
   points: Point[];
@@ -44,8 +45,8 @@ export interface ConnectorLayoutOptions {
   minLeg?: number;
 }
 
-const DEFAULT_CARD_WIDTH = 200;
-const DEFAULT_CARD_HEIGHT = 45;
+const DEFAULT_CARD_WIDTH = CARD_DEFAULT_WIDTH;
+const DEFAULT_CARD_HEIGHT = CARD_DEFAULT_HEIGHT;
 
 type PlacedCard = Card & { x: number; y: number; width: number; height: number };
 type PlacedGroup = Group & { x: number; y: number; width: number; height: number };

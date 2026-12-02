@@ -13,6 +13,12 @@ import type { Element } from '../types/Element.js';
 import type { Reference } from '../types/Reference.js';
 import type { View } from '../types/View.js';
 import { quantizeScalar } from '../shared/geometry.js';
+import {
+  CARD_DEFAULT_WIDTH,
+  CARD_DEFAULT_HEIGHT,
+  GROUP_DEFAULT_WIDTH,
+  GROUP_DEFAULT_HEIGHT,
+} from '../shared/element-sizes.js';
 
 interface BoardData {
   elements: unknown[];
@@ -85,8 +91,8 @@ const App: React.FC<AppProps> = () => {
   const handlePlace = useCallback(
     async (elementId: string, elementType: 'card' | 'group', x: number, y: number) => {
       if (!activeViewId) return;
-      const width = elementType === 'card' ? 200 : 440;
-      const height = elementType === 'card' ? 45 : 300;
+      const width = elementType === 'card' ? CARD_DEFAULT_WIDTH : GROUP_DEFAULT_WIDTH;
+      const height = elementType === 'card' ? CARD_DEFAULT_HEIGHT : GROUP_DEFAULT_HEIGHT;
 
       // Link a dropped card to the group it lands on: groupId is the target
       // group's elementId, stored as the sole source of truth on the reference.
@@ -304,6 +310,8 @@ const App: React.FC<AppProps> = () => {
         onlineUserIds={onlineUserIds}
         views={views}
         activeViewId={activeViewId}
+        elements={boardElements}
+        references={boardReferences}
         onViewChange={handleViewChange}
         onDeleteUser={handleDeleteUser}
         onLogoutUser={handleLogoutUser}
@@ -313,24 +321,27 @@ const App: React.FC<AppProps> = () => {
       <div className="flex-1 overflow-hidden pt-12 flex h-full">
         <ModelPanel
           elements={boardElements}
+          references={boardReferences}
+          views={views}
           activeViewId={activeViewId}
           onPlace={handlePlace}
           onDelete={handleDeleteElement}
         />
         <div className="flex-1 relative min-w-0">
           {/* Add pt-12 to account for toolbar height */}
-          <BoardView
-            selectedTool={selectedTool}
-            onToolChange={handleToolSelect}
-            currentUser={user}
-            views={views}
-            activeViewId={activeViewId}
-            onViewChange={handleViewChange}
-            onPlace={handlePlace}
-            onElementAdded={setBoardElements}
-            onCardTextChanged={(id, text) => setBoardElements((prev) => prev.map((c) => c.id === id ? { ...c, text } : c))}
-            onGroupLabelChanged={(id, label) => setBoardElements((prev) => prev.map((g) => g.id === id ? { ...g, label } : g))}
-          />
+        <BoardView
+          selectedTool={selectedTool}
+          onToolChange={handleToolSelect}
+          currentUser={user}
+          views={views}
+          activeViewId={activeViewId}
+          onViewChange={handleViewChange}
+          onPlace={handlePlace}
+          onElementAdded={setBoardElements}
+          onReferencesChanged={setBoardReferences}
+          onCardTextChanged={(id, text) => setBoardElements((prev) => prev.map((c) => c.id === id ? { ...c, text } : c))}
+          onGroupLabelChanged={(id, label) => setBoardElements((prev) => prev.map((g) => g.id === id ? { ...g, label } : g))}
+        />
         </div>
       </div>
     </div>
