@@ -147,5 +147,14 @@ The application shall have the following features:
 - Add a toolbar item for exporting SysMLv2 a file named "board.sysml".
 - The SysMLv2 export shall include all elements and their relationships of the Functional View.
 
+## Design choices
+
+- The local session shall update the UI on local changes directly.
+- The local session shall never rely on the broadcast message system via the server. Local actions shall be performed locally by the client.
+- The local session can use server service endpoints for persistence, getting ids, user directory etc.
+- Quantization of coordinates and sizes are only allowed to be applied client side.
+- Quantization of coordinates and sizes are only allowed to happen right after user interaction like create/add/move/resize.
+- Quantization of coordinates and sizes are NOT allowed on client side as a reaction of broadcast messages from server.
+
 ## Observations
 

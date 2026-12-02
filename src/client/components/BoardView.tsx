@@ -74,8 +74,8 @@ const createDefaultReference = (
   elementId,
   x: quantizeScalar(x),
   y: quantizeScalar(y),
-  width: elementType === 'card' ? CARD_DEFAULT_WIDTH : GROUP_DEFAULT_WIDTH,
-  height: elementType === 'card' ? CARD_DEFAULT_HEIGHT : GROUP_DEFAULT_HEIGHT,
+  width: quantizeScalar(elementType === 'card' ? CARD_DEFAULT_WIDTH : GROUP_DEFAULT_WIDTH),
+  height: quantizeScalar(elementType === 'card' ? CARD_DEFAULT_HEIGHT : GROUP_DEFAULT_HEIGHT),
   viewId,
   groupId,
 });
@@ -857,7 +857,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   const handleCardHeightChange = (id: string, height: number) => {
     const refId = refByElementId.get(id);
     if (refId) {
-      setReferences(prev => prev.map(ref => (ref.id === refId ? { ...ref, height } : ref)));
+      setReferences(prev => prev.map(ref => (ref.id === refId ? { ...ref, height: quantizeScalar(height) } : ref)));
       // Local UI feedback only: grow the group to contain the taller card (safe area padding).
       // Group growth is NOT emitted live to remote sessions; it is persisted on edit end.
       const cardRef = referencesRef.current.find((ref) => ref.id === refId);
@@ -879,7 +879,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
     if (!refId) return;
     const cardRef = referencesRef.current.find((ref) => ref.id === refId);
     const groupRef = cardRef && cardRef.groupId ? referencesRef.current.find((ref) => ref.elementId === cardRef.groupId && elementTypeRef.current.get(ref.elementId) === 'group') : undefined;
-    const refUpdates: Array<{ id: string } & Partial<ReferenceType>> = [{ id: refId, height }];
+    const refUpdates: Array<{ id: string } & Partial<ReferenceType>> = [{ id: refId, height: quantizeScalar(height) }];
 
     // Persist card height + group growth together. Text edits only grow the group (floor = current size).
     if (groupRef) {

@@ -203,7 +203,7 @@ app.post('/api/board', async (req, res) => {
     const board = await localMutation(() => ({
       elements: Array.isArray(incoming?.elements) ? incoming.elements : [],
       views: Array.isArray(incoming?.views) ? incoming.views : [],
-      references: Array.isArray(incoming?.references) ? incoming.references.map((r: Reference) => quantizeGeometry(r)) : [],
+      references: Array.isArray(incoming?.references) ? incoming.references : [],
       lastUpdated: incoming?.lastUpdated || new Date().toISOString(),
       name: incoming?.name || '',
       creatorId: incoming?.creatorId || undefined,
@@ -546,6 +546,7 @@ app.post('/api/boards', async (req, res) => {
     });
     const defaultBoard = createDefaultBoard(name.trim(), creatorId || undefined, modelName ?? undefined);
     defaultBoard.lastUpdated = new Date().toISOString();
+    defaultBoard.version = Date.now().toString();
     await persistence.mutateBoard(() => defaultBoard);
     // Ensure users file exists for the new board
     await new UserPersistence(boardId).saveUsers({ users: [] });

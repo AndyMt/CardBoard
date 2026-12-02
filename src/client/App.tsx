@@ -131,8 +131,8 @@ const App: React.FC<AppProps> = () => {
           elementId,
           x: quantizeScalar(x),
           y: quantizeScalar(y),
-          width,
-          height,
+          width: quantizeScalar(width),
+          height: quantizeScalar(height),
           viewId: activeViewId,
           groupId,
         });

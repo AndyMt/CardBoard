@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { User, USER_COLORS } from '../../types/User.js';
+import WebSocketService from '../services/WebSocketService.js';
 import UserService from '../services/UserService.js';
 import { isValidModelName } from '../../shared/modelNameValidation.js';
 
@@ -119,6 +120,10 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
 
     setSubmitting(true);
     try {
+      // Tell WebSocketService the target board id before registering the user,
+      // so registerUser() writes to the correct board's users file.
+      WebSocketService.getInstance().setBoardId(finalBoardId);
+
       // If creating a new board, create it on the server first.
       if (isCreatingNew) {
         const createResp = await fetch('/api/boards', {
@@ -138,6 +143,8 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
         const created = await createResp.json();
         finalBoardId = created.id;
         setSelectedBoardId(created.id);
+        // Refresh the board id after board creation
+        WebSocketService.getInstance().setBoardId(created.id);
       }
 
       const result = await UserService.getInstance().registerUser(

@@ -6,7 +6,6 @@ import type { Card } from '../../types/Card.js';
 import type { Group } from '../../types/Group.js';
 import type { View } from '../../types/View.js';
 import type { Reference } from '../../types/Reference.js';
-import { quantizeGeometry } from '../../shared/geometry.js';
 
 const MIN_BUILD_NUMBER = '202611271545';
 
@@ -120,16 +119,13 @@ export class JSONPersistence {
 
   private readBoardUnlocked(): BoardModel {
     if (!fs.existsSync(this.filePath)) {
-      console.error(`[JSONPersistence.readBoardUnlocked] file=${this.filePath} NOT FOUND`);
       console.log(`Board file not found at ${this.filePath}; loading default empty board`);
       return createDefaultBoard();
     }
     const data = fs.readJsonSync(this.filePath);
-    console.error(`[JSONPersistence.readBoardUnlocked] file=${this.filePath} elementsInFile=${data.elements?.length ?? 0} version=${data.version}`);
 
     // Version gating: disregard boards with missing or stale version
     if (this.versionIsStale(data.version)) {
-      console.error(`[JSONPersistence.readBoardUnlocked] file=${this.filePath} VERSION STALE: ${data.version} < ${MIN_BUILD_NUMBER}`);
       this.rejectBoard(`version ${data.version ?? 'missing'} below MIN_BUILD_NUMBER ${MIN_BUILD_NUMBER}`);
       return createDefaultBoard();
     }
@@ -166,12 +162,10 @@ export class JSONPersistence {
     await this.acquireLock();
     try {
       const current = this.readBoardUnlocked();
-      console.error(`[JSONPersistence.mutateBoard] file=${this.filePath} elementsBefore=${current.elements.length} version=${current.version}`);
       const result = await mutator(current);
       const next = (result && typeof result === 'object' && 'elements' in result)
         ? result as BoardModel
         : current;
-      console.error(`[JSONPersistence.mutateBoard] file=${this.filePath} elementsAfter=${next.elements.length} version=${next.version}`);
       return this.writeBoardUnlocked(next);
     } finally {
       this.releaseLock();
@@ -220,7 +214,7 @@ export class JSONPersistence {
     // carried their own x/y/width/height/groupId).
     if (Array.isArray(data.views) && Array.isArray(data.references)) {
       const views = data.views as View[];
-      const references = data.references.map((ref: any) => quantizeGeometry(ref)) as Reference[];
+      const references = data.references as Reference[];
       const elements = Array.isArray(data.elements) ? data.elements : [];
       return {
         elements,
@@ -230,6 +224,7 @@ export class JSONPersistence {
         lastUpdated: data.lastUpdated || new Date().toISOString(),
         name: data.name || '',
         creatorId: data.creatorId || undefined,
+        modelName: data.modelName || undefined,
       };
     }
 
@@ -259,6 +254,7 @@ export class JSONPersistence {
         lastUpdated: data.lastUpdated || new Date().toISOString(),
         name: data.name || '',
         creatorId: data.creatorId || undefined,
+        modelName: data.modelName || undefined,
       };
     }
 
@@ -273,6 +269,7 @@ export class JSONPersistence {
       lastUpdated: data.lastUpdated || new Date().toISOString(),
       name: data.name || '',
       creatorId: data.creatorId || undefined,
+      modelName: data.modelName || undefined,
     };
   }
 }
