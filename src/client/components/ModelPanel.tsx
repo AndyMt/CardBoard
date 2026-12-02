@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import type { Card } from '../../types/Card.js';
 import type { Element } from '../../types/Element.js';
 import type { Group } from '../../types/Group.js';
@@ -40,6 +40,14 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
   const [metaLabel, setMetaLabel] = useState(boardLabel ?? '');
   const [metaModelName, setMetaModelName] = useState(boardModelName ?? '');
   const metaLabelRef = useRef<HTMLInputElement>(null);
+
+  // Sync edit-state from props when board label/modelName changes (e.g. after load).
+  // useState initial value is only read on first mount, so changed props would otherwise
+  // be ignored until an explicit cancel re-syncs them (handleMetaCancel does that).
+  useEffect(() => {
+    setMetaLabel(boardLabel ?? '');
+    setMetaModelName(boardModelName ?? '');
+  }, [boardLabel, boardModelName]);
 
   const startDrag = (elementId: string, elementType: 'card' | 'group') => (e: React.DragEvent) => {
     e.dataTransfer.setData('application/cardboard-element', JSON.stringify({ elementId, elementType }));
@@ -128,7 +136,7 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
           </div>
         ) : (
           <div className="flex items-center justify-between cursor-pointer group" onClick={() => setEditingMeta(true)}>
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider truncate" title={boardLabel || 'Model'}>
+            <h2 className="text-sm font-semibold text-gray-700 truncate" title={boardLabel || 'Model'}>
               {boardLabel || 'Model'}
             </h2>
             <span className="text-xs text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity">edit</span>
