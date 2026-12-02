@@ -28,6 +28,8 @@ export const createDefaultBoard = (): BoardModel => {
     references: [],
     version: undefined,
     lastUpdated: new Date().toISOString(),
+    name: '',
+    creatorId: undefined,
   };
 };
 
@@ -221,6 +223,8 @@ export class JSONPersistence {
         references,
         version: data.version,
         lastUpdated: data.lastUpdated || new Date().toISOString(),
+        name: data.name || '',
+        creatorId: data.creatorId || undefined,
       };
     }
 
@@ -248,6 +252,8 @@ export class JSONPersistence {
         references: [],
         version: data.version,
         lastUpdated: data.lastUpdated || new Date().toISOString(),
+        name: data.name || '',
+        creatorId: data.creatorId || undefined,
       };
     }
 
@@ -260,6 +266,8 @@ export class JSONPersistence {
       references: [],
       version: data.version,
       lastUpdated: data.lastUpdated || new Date().toISOString(),
+      name: data.name || '',
+      creatorId: data.creatorId || undefined,
     };
   }
 }

@@ -268,6 +268,7 @@ const App: React.FC<AppProps> = () => {
     try {
       await UserService.getInstance().removeUser(userToDelete.id);
       UserService.getInstance().clearStoredUser();
+      UserService.getInstance().clearStoredBoardId();
       setGoodbye(true);
     } catch (err) {
       console.error('Failed to delete user:', err);
@@ -278,6 +279,7 @@ const App: React.FC<AppProps> = () => {
   // Logout user: clear local storage only, keep user in directory, then show goodbye screen
   const handleLogoutUser = (userToLogout: User) => {
     UserService.getInstance().clearStoredUser();
+    UserService.getInstance().clearStoredBoardId();
     setGoodbye(true);
   };
 

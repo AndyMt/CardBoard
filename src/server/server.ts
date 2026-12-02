@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { createServer } from 'http';
 import { Server as SocketServer } from 'socket.io';
+import fs from 'fs-extra';
 import path from 'path';
 import type { Card } from '../types/Card.js';
 import type { Group } from '../types/Group.js';
@@ -10,7 +11,7 @@ import type { User } from '../types/User.js';
 import type { View } from '../types/View.js';
 import type { Reference } from '../types/Reference.js';
 import type { BoardModel } from './model/BoardModel.js';
-import { getNewId } from './model/BoardModel.js';
+import { getNewId, createDefaultBoard } from './model/BoardModel.js';
 import { JSONPersistence } from './persistence/JSONPersistence.js';
 import { UserPersistence } from './persistence/UserPersistence.js';
 import { UserService } from './services/UserService.js';
@@ -31,21 +32,7 @@ class HttpError extends Error {
 
 const app = express();
 const port = process.env.PORT || 8080;
-const BOARD_ID = '1000';
-
-// Initialize persistence
-const persistence = new JSONPersistence(BOARD_ID);
-const userService = new UserService({
-  persistence: new UserPersistence(BOARD_ID),
-  onUsersChanged: async () => {
-    try {
-      const users = await userService.listUsers();
-      wsController.broadcastUsersDirectory(users);
-    } catch (err) {
-      console.error('Failed to handle user directory change:', err);
-    }
-  },
-});
+const DEFAULT_BOARD_ID = '1000';
 
 // Create HTTP server and Socket.IO server for real-time updates
 const httpServer = createServer(app);
@@ -55,35 +42,66 @@ const io = new SocketServer(httpServer, {
     methods: ['GET', 'POST'],
   },
 });
-const wsController = new WebSocketController(io, BOARD_ID);
-const cursorService = new CursorService(io, BOARD_ID);
+const wsController = new WebSocketController(io, DEFAULT_BOARD_ID);
+const cursorService = new CursorService(io, DEFAULT_BOARD_ID);
 
 function senderSocketId(req: express.Request): string | undefined {
   const id = req.headers['x-socket-id'];
   return typeof id === 'string' ? id : undefined;
 }
 
-async function getBoardView(): Promise<BoardModel> {
+function getBoardId(req: express.Request): string {
+  const bid = req.query.boardId;
+  return typeof bid === 'string' ? bid : DEFAULT_BOARD_ID;
+}
+
+async function getUserService(boardId: string): Promise<UserService> {
+  return new UserService({
+    persistence: new UserPersistence(boardId),
+    boardId,
+  });
+}
+
+async function getBoardView(boardId: string): Promise<BoardModel> {
+  const persistence = new JSONPersistence(boardId);
   const board = await persistence.readBoard();
+  const userService = await getUserService(boardId);
   return normalizeBoard(userService, board);
 }
 
 async function localMutation(
   mutate: (board: BoardModel) => BoardModel | void,
   excludeSocketId?: string,
+  boardId?: string,
 ): Promise<BoardModel> {
+  const targetBoardId = boardId ?? DEFAULT_BOARD_ID;
+  const persistence = new JSONPersistence(targetBoardId);
+  const userService = new UserService({
+    persistence: new UserPersistence(targetBoardId),
+    boardId: targetBoardId,
+    onUsersChanged: async () => {
+      try {
+        const users = await userService.listUsers();
+        wsController.broadcastUsersDirectory(users, targetBoardId);
+      } catch (err) {
+        console.error('Failed to handle user directory change:', err);
+      }
+    },
+  });
   const saved = await persistence.mutateBoard(async (board) => {
     const draft = {
       elements: [...board.elements],
       views: [...board.views],
       references: [...board.references],
       lastUpdated: board.lastUpdated,
+      name: board.name,
+      creatorId: board.creatorId,
     };
     const result = mutate(draft);
     const next = result || draft;
     return normalizeBoard(userService, next);
   });
-  wsController.broadcastBoardUpdate(saved, excludeSocketId);
+  wsController.broadcastBoardUpdate(saved, excludeSocketId, targetBoardId);
   return saved;
 }
 
@@ -98,7 +116,8 @@ app.get('/api/board/export', async (req, res) => {
     if (type !== 'cards' && type !== 'groups' && type !== 'mapping') {
       return res.status(400).json({ error: 'Invalid export type. Expected cards, groups, or mapping.' });
     }
-    const board = await getBoardView();
+    const boardId = getBoardId(req);
+    const board = await getBoardView(boardId);
     const csv = buildBoardExportCsv(type as BoardExportType, {
       elements: board.elements,
       references: board.references,
@@ -114,7 +133,8 @@ app.get('/api/board/export', async (req, res) => {
 
 app.get('/api/board', async (req, res) => {
   try {
-    const board = await getBoardView();
+    const boardId = getBoardId(req);
+    const board = await getBoardView(boardId);
     res.json(board);
   } catch (error) {
     console.error('Failed to load board:', error);
@@ -131,6 +151,8 @@ app.get('/api/board/new-id', async (req, res) => {
     if (typeof prefix !== 'string' || !prefix) {
       return res.status(400).json({ error: 'prefix is required' });
     }
+    const boardId = getBoardId(req);
+    const persistence = new JSONPersistence(boardId);
     let newId: string | undefined;
     await persistence.mutateBoard((b) => {
       newId = getNewId(b, prefix);
@@ -149,6 +171,8 @@ app.get('/api/board/new-id', async (req, res) => {
 // Views
 app.get('/api/board/views', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
+    const persistence = new JSONPersistence(boardId);
     const board = await persistence.readBoard();
     res.json(board.views);
   } catch (error) {
@@ -159,10 +183,11 @@ app.get('/api/board/views', async (req, res) => {
 
 app.post('/api/board/view', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const view: View = req.body;
     const board = await localMutation((b) => {
       b.views.push(view);
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     res.json({ success: true, board });
   } catch (error) {
     console.error('Failed to add view:', error);
@@ -172,13 +197,16 @@ app.post('/api/board/view', async (req, res) => {
 
 app.post('/api/board', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const incoming = req.body as BoardModel;
     const board = await localMutation(() => ({
       elements: Array.isArray(incoming?.elements) ? incoming.elements : [],
       views: Array.isArray(incoming?.views) ? incoming.views : [],
       references: Array.isArray(incoming?.references) ? incoming.references.map((r: Reference) => quantizeGeometry(r)) : [],
       lastUpdated: incoming?.lastUpdated || new Date().toISOString(),
-    }), senderSocketId(req));
+      name: incoming?.name || '',
+      creatorId: incoming?.creatorId || undefined,
+    }), senderSocketId(req), boardId);
     res.json({ success: true, board });
   } catch (error) {
     console.error('Failed to save board:', error);
@@ -188,10 +216,11 @@ app.post('/api/board', async (req, res) => {
 
 app.post('/api/board/card', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const card: Card = req.body;
     const board = await localMutation((b) => {
       b.elements.push(card);
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     res.json(board);
   } catch (error) {
     console.error('Failed to add card:', error);
@@ -201,10 +230,11 @@ app.post('/api/board/card', async (req, res) => {
 
 app.post('/api/board/group', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const group: Group = req.body;
     const board = await localMutation((b) => {
       b.elements.push(group);
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     res.json(board);
   } catch (error) {
     console.error('Failed to add group:', error);
@@ -215,6 +245,7 @@ app.post('/api/board/group', async (req, res) => {
 // References (view-specific placement: position, size, group membership)
 app.post('/api/board/reference', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const reference: Reference = req.body;
     const board = await localMutation((b) => {
       const existing = b.references.find(
@@ -225,7 +256,7 @@ app.post('/api/board/reference', async (req, res) => {
       } else {
         b.references.push(reference);
       }
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     res.json(board);
   } catch (error) {
     console.error('Failed to add reference:', error);
@@ -235,6 +266,7 @@ app.post('/api/board/reference', async (req, res) => {
 
 app.put('/api/board/reference/:id', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const referenceId = req.params.id;
     const updates: Partial<Reference> = req.body || {};
     let found = false;
@@ -243,7 +275,7 @@ app.put('/api/board/reference/:id', async (req, res) => {
       if (idx === -1) return;
       found = true;
       b.references[idx] = { ...b.references[idx], ...updates };
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     if (!found) return res.status(404).json({ error: 'Reference not found' });
     res.json(board);
   } catch (error) {
@@ -254,6 +286,7 @@ app.put('/api/board/reference/:id', async (req, res) => {
 
 app.delete('/api/board/reference/:id', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const referenceId = req.params.id;
     let found = false;
     const board = await localMutation((b) => {
@@ -261,7 +294,7 @@ app.delete('/api/board/reference/:id', async (req, res) => {
       if (idx === -1) return;
       found = true;
       b.references.splice(idx, 1);
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     if (!found) return res.status(404).json({ error: 'Reference not found' });
     res.json(board);
   } catch (error) {
@@ -290,12 +323,13 @@ function applyGroupUpdate(board: BoardModel, groupId: string, updates: Partial<G
 
 app.put('/api/board/card/:id', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const cardId = req.params.id;
     const updates: Partial<Card> = req.body || {};
     let found = false;
     const board = await localMutation((b) => {
       found = applyCardUpdate(b, cardId, updates);
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     if (!found) return res.status(404).json({ error: 'Card not found' });
     res.json(board);
   } catch (error) {
@@ -306,6 +340,7 @@ app.put('/api/board/card/:id', async (req, res) => {
 
 app.put('/api/board/card/:id/connections', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const cardId = req.params.id;
     const { targetCardId, connectionId }: { targetCardId?: string; connectionId?: string } = req.body || {};
     if (!targetCardId) {
@@ -323,7 +358,7 @@ app.put('/api/board/card/:id/connections', async (req, res) => {
       if (!sourceCard || !targetCard) return;
       if (!sourceCard.connections) sourceCard.connections = [];
       sourceCard.connections.push({ id: connectionId, targetCardId });
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     res.json({ ...board, connectionId });
   } catch (error) {
     console.error('Failed to add connection:', error);
@@ -333,13 +368,14 @@ app.put('/api/board/card/:id/connections', async (req, res) => {
 
 app.delete('/api/board/card/:id/connections/:connectionId', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const cardId = req.params.id;
     const connectionId = req.params.connectionId;
     const board = await localMutation((b) => {
       const sourceCard = b.elements.find((card) => card.id === cardId && card.elementType === 'card') as Card;
       if (!sourceCard || !sourceCard.connections) return;
       sourceCard.connections = sourceCard.connections.filter((c) => c.id !== connectionId);
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     res.json(board);
   } catch (error) {
     console.error('Failed to remove connection:', error);
@@ -349,6 +385,7 @@ app.delete('/api/board/card/:id/connections/:connectionId', async (req, res) => 
 
 app.put('/api/board/card/:id/connections/:connectionId/name', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const cardId = req.params.id;
     const connectionId = req.params.connectionId;
     const { name }: { name?: string } = req.body || {};
@@ -358,7 +395,7 @@ app.put('/api/board/card/:id/connections/:connectionId/name', async (req, res) =
       const conn = sourceCard.connections.find((c: { id: string }) => c.id === connectionId);
       if (!conn) return;
       conn.name = name ?? '';
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     res.json(board);
   } catch (error) {
     console.error('Failed to update connection name:', error);
@@ -368,12 +405,13 @@ app.put('/api/board/card/:id/connections/:connectionId/name', async (req, res) =
 
 app.put('/api/board/group/:id', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const groupId = req.params.id;
     const updates: Partial<Group> = req.body || {};
     let found = false;
     const board = await localMutation((b) => {
       found = applyGroupUpdate(b, groupId, updates);
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     if (!found) return res.status(404).json({ error: 'Group not found' });
     res.json(board);
   } catch (error) {
@@ -384,6 +422,7 @@ app.put('/api/board/group/:id', async (req, res) => {
 
 app.put('/api/board/batch', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const referenceUpdates = Array.isArray(req.body?.references)
       ? req.body.references as Array<{ id: string } & Partial<Reference>>
       : [];
@@ -395,7 +434,7 @@ app.put('/api/board/batch', async (req, res) => {
         if (idx === -1) continue;
         b.references[idx] = { ...b.references[idx], ...updates };
       }
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     res.json(board);
   } catch (error) {
     console.error('Failed to batch update board:', error);
@@ -405,6 +444,7 @@ app.put('/api/board/batch', async (req, res) => {
 
 app.delete('/api/board/card/:id', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const cardId = req.params.id;
     let found = false;
     const board = await localMutation((b) => {
@@ -422,7 +462,7 @@ app.delete('/api/board/card/:id', async (req, res) => {
           card.connections = card.connections.filter((c) => c.targetCardId !== cardId);
         }
       }
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     if (!found) return res.status(404).json({ error: 'Card not found' });
     res.json(board);
   } catch (error) {
@@ -434,6 +474,7 @@ app.delete('/api/board/card/:id', async (req, res) => {
 
 app.delete('/api/board/group/:id', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
     const groupId = req.params.id;
     let found = false;
     const board = await localMutation((b) => {
@@ -447,7 +488,7 @@ app.delete('/api/board/group/:id', async (req, res) => {
       );
       // Clear groupId on references that belonged to this group
       b.references = b.references.map((r) => (r.groupId === groupId ? { ...r, groupId: undefined } : r));
-    }, senderSocketId(req));
+    }, senderSocketId(req), boardId);
     if (!found) return res.status(404).json({ error: 'Group not found' });
     res.json(board);
   } catch (error) {
@@ -457,9 +498,71 @@ app.delete('/api/board/group/:id', async (req, res) => {
   }
 });
 
+// Boards routes
+app.get('/api/boards', async (req, res) => {
+  try {
+    const dataDir = path.resolve(process.cwd(), 'data');
+    const files = await fs.readdir(dataDir);
+    const boardFiles = files.filter((f) => f.endsWith('_board.json'));
+    const boards = [];
+    for (const file of boardFiles) {
+      const boardId = file.replace('_board.json', '');
+      try {
+        const board = await new JSONPersistence(boardId).readBoard();
+        boards.push({
+          id: boardId,
+          name: board.name,
+          creatorId: board.creatorId,
+        });
+      } catch (err) {
+        console.error(`Failed to read board ${boardId}:`, err);
+      }
+    }
+    boards.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+    res.json({ boards });
+  } catch (error) {
+    console.error('Failed to list boards:', error);
+    res.status(500).json({ error: 'Failed to list boards' });
+  }
+});
+
+app.post('/api/boards', async (req, res) => {
+  try {
+    const { name, creatorId, creatorName } = req.body || {};
+    if (!name || typeof name !== 'string' || name.trim() === '') {
+      return res.status(400).json({ error: 'Board name is required' });
+    }
+    if (!creatorId || typeof creatorId !== 'string') {
+      return res.status(400).json({ error: 'creatorId is required' });
+    }
+    const boardId = Date.now().toString();
+    const persistence = new JSONPersistence(boardId);
+    const userService = new UserService({
+      persistence: new UserPersistence(boardId),
+      boardId,
+    });
+    const defaultBoard = createDefaultBoard(name.trim(), creatorId);
+    defaultBoard.lastUpdated = new Date().toISOString();
+    await persistence.mutateBoard(() => defaultBoard);
+    const existing = await userService.findUserById(creatorId);
+    if (!existing) {
+      await userService.createUser(creatorName || `User ${creatorId}`, '#005599');
+    }
+    res.status(201).json({ id: boardId, name: name.trim() });
+  } catch (error) {
+    console.error('Failed to create board:', error);
+    res.status(500).json({ error: 'Failed to create board' });
+  }
+});
+
 // User routes
 app.get('/api/users', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
+    const userService = new UserService({
+      persistence: new UserPersistence(boardId),
+      boardId,
+    });
     const users = await userService.listUsers();
     res.json({ users });
   } catch (error) {
@@ -470,6 +573,11 @@ app.get('/api/users', async (req, res) => {
 
 app.get('/api/users/:name', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
+    const userService = new UserService({
+      persistence: new UserPersistence(boardId),
+      boardId,
+    });
     const name = req.params.name;
     const user = await userService.findUserByName(name);
     if (!user) {
@@ -484,6 +592,11 @@ app.get('/api/users/:name', async (req, res) => {
 
 app.post('/api/users', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
+    const userService = new UserService({
+      persistence: new UserPersistence(boardId),
+      boardId,
+    });
     const { name, color } = req.body;
 
     if (!name || typeof name !== 'string' || name.trim() === '') {
@@ -511,6 +624,11 @@ app.post('/api/users', async (req, res) => {
 
 app.put('/api/users/:id', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
+    const userService = new UserService({
+      persistence: new UserPersistence(boardId),
+      boardId,
+    });
     const id = req.params.id;
     const updates: Partial<User> = req.body;
     const user = await userService.updateUser(id, updates);
@@ -526,6 +644,11 @@ app.put('/api/users/:id', async (req, res) => {
 
 app.delete('/api/users/:id', async (req, res) => {
   try {
+    const boardId = getBoardId(req);
+    const userService = new UserService({
+      persistence: new UserPersistence(boardId),
+      boardId,
+    });
     const id = req.params.id;
     const removed = await userService.removeUser(id);
     if (!removed) {
