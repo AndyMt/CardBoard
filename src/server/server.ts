@@ -12,6 +12,7 @@ import type { Reference } from '../types/Reference.js';
 import type { BoardModel } from './model/BoardModel.js';
 import { getNewId } from './model/BoardModel.js';
 import { JSONPersistence } from './persistence/JSONPersistence.js';
+import { UserPersistence } from './persistence/UserPersistence.js';
 import { UserService } from './services/UserService.js';
 import { WebSocketController } from './controller/WebSocketController.js';
 import { CursorService } from './services/CursorService.js';
@@ -30,10 +31,12 @@ class HttpError extends Error {
 
 const app = express();
 const port = process.env.PORT || 8080;
+const BOARD_ID = '1000';
 
 // Initialize persistence
-const persistence = new JSONPersistence();
+const persistence = new JSONPersistence(BOARD_ID);
 const userService = new UserService({
+  persistence: new UserPersistence(BOARD_ID),
   onUsersChanged: async () => {
     try {
       const users = await userService.listUsers();
@@ -52,7 +55,7 @@ const io = new SocketServer(httpServer, {
     methods: ['GET', 'POST'],
   },
 });
-const wsController = new WebSocketController(io);
+const wsController = new WebSocketController(io, BOARD_ID);
 const cursorService = new CursorService(io);
 
 function senderSocketId(req: express.Request): string | undefined {

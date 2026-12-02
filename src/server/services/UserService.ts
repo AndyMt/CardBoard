@@ -3,6 +3,7 @@ import type { User } from '../../types/User.js';
 
 export interface UserServiceOptions {
   onUsersChanged?: () => void;
+  persistence?: UserPersistence;
 }
 
 export class UserService {
@@ -10,7 +11,7 @@ export class UserService {
   private onUsersChanged?: () => void;
 
   constructor(options: UserServiceOptions = {}) {
-    this.persistence = new UserPersistence();
+    this.persistence = options.persistence ?? new UserPersistence();
     this.onUsersChanged = options.onUsersChanged;
   }
 

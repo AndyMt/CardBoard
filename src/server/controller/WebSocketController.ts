@@ -14,7 +14,6 @@ import type { User } from '../../types/User.js';
  *  - The emitting socket is excluded from the broadcast to avoid cursor
  *    jump / duplicate application on the originating client.
  */
-export const BOARD_ROOM = 'board';
 export const BOARD_UPDATE_EVENT = 'board:update';
 export const BOARD_LIVE_UPDATE_EVENT = 'board:live-update';
 export const USERS_UPDATE_EVENT = 'users:update';
@@ -46,19 +45,21 @@ export interface LiveDragPayload {
 
 export class WebSocketController {
   private io: Server;
+  private readonly boardRoom: string;
   private connectedSockets = new Map<string, Socket>();
   private connectedUsersMap = new Map<string, { userId: string; userName: string }>();
   private liveUpdateTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingLiveUpdate: LiveUpdatePayload | null = null;
 
-  constructor(io: Server) {
+  constructor(io: Server, boardId: string = '1000') {
     this.io = io;
+    this.boardRoom = `board:${boardId}`;
     this.io.on('connection', (socket) => this.handleConnection(socket));
   }
 
   private handleConnection(socket: Socket): void {
     this.connectedSockets.set(socket.id, socket);
-    socket.join(BOARD_ROOM);
+    socket.join(this.boardRoom);
     this.broadcastUserCount();
 
     socket.on('user:identify', (payload: { userId: string; userName: string }) => {
@@ -89,9 +90,9 @@ export class WebSocketController {
     const payload: BoardUpdatePayload = { board };
     console.log(`[WS] broadcasting board:update (cards=${board.elements.filter((e: any) => e.elementType === 'card').length}, groups=${board.elements.filter((e: any) => e.elementType === 'group').length}) exclude=${excludeSocketId ?? 'none'}`);
     if (excludeSocketId) {
-      this.io.to(BOARD_ROOM).except(excludeSocketId).emit(BOARD_UPDATE_EVENT, payload);
+      this.io.to(this.boardRoom).except(excludeSocketId).emit(BOARD_UPDATE_EVENT, payload);
     } else {
-      this.io.to(BOARD_ROOM).emit(BOARD_UPDATE_EVENT, payload);
+      this.io.to(this.boardRoom).emit(BOARD_UPDATE_EVENT, payload);
     }
   }
 
@@ -111,9 +112,9 @@ export class WebSocketController {
       if (!data) return;
 
       if (excludeSocketId) {
-        this.io.to(BOARD_ROOM).except(excludeSocketId).emit(BOARD_LIVE_UPDATE_EVENT, data);
+        this.io.to(this.boardRoom).except(excludeSocketId).emit(BOARD_LIVE_UPDATE_EVENT, data);
       } else {
-        this.io.to(BOARD_ROOM).emit(BOARD_LIVE_UPDATE_EVENT, data);
+        this.io.to(this.boardRoom).emit(BOARD_LIVE_UPDATE_EVENT, data);
       }
     }, 200);
   }
@@ -123,13 +124,13 @@ export class WebSocketController {
     const count = this.connectedUsersMap.size;
     const onlineUserIds = Array.from(this.connectedUsersMap.values()).map((entry) => entry.userId);
     const payload: UsersUpdatePayload = { count, onlineUserIds };
-    this.io.to(BOARD_ROOM).emit(USERS_UPDATE_EVENT, payload);
+    this.io.to(this.boardRoom).emit(USERS_UPDATE_EVENT, payload);
   }
 
   /** Broadcast the full user directory to all clients. */
   broadcastUsersDirectory(users: User[]): void {
     const payload: UserDirectoryUpdatePayload = { users };
-    this.io.to(BOARD_ROOM).emit(USERS_DIRECTORY_UPDATE_EVENT, payload);
+    this.io.to(this.boardRoom).emit(USERS_DIRECTORY_UPDATE_EVENT, payload);
   }
 
   /** Number of currently connected clients. */
