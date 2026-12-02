@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import type { Card } from '../../types/Card.js';
 import type { Element } from '../../types/Element.js';
 import type { Group } from '../../types/Group.js';
@@ -11,6 +11,9 @@ interface ModelPanelProps {
   references: Reference[];
   views: View[];
   activeViewId?: string;
+  boardLabel?: string;
+  boardModelName?: string;
+  onMetaSave?: (label: string, modelName: string | undefined) => void;
   onPlace?: (elementId: string, elementType: 'card' | 'group', x: number, y: number) => void;
   onDelete?: (elementId: string, elementType: 'card' | 'group') => void;
 }
@@ -20,6 +23,9 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
   references,
   views,
   activeViewId,
+  boardLabel,
+  boardModelName,
+  onMetaSave,
   onPlace,
   onDelete,
 }) => {
@@ -28,6 +34,13 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
   const activeView = views.find((v) => v.id === activeViewId);
   const viewType = activeView?.type;
   const usedElementIds = computeUsedElementIds(elements, references, activeViewId, viewType);
+
+  // Inline meta-edit state
+  const [editingMeta, setEditingMeta] = useState(false);
+  const [metaLabel, setMetaLabel] = useState(boardLabel ?? '');
+  const [metaModelName, setMetaModelName] = useState(boardModelName ?? '');
+  const metaLabelRef = useRef<HTMLInputElement>(null);
+
   const startDrag = (elementId: string, elementType: 'card' | 'group') => (e: React.DragEvent) => {
     e.dataTransfer.setData('application/cardboard-element', JSON.stringify({ elementId, elementType }));
     e.dataTransfer.effectAllowed = 'move';
@@ -53,10 +66,74 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
     </button>
   );
 
+  const handleMetaSave = () => {
+    const label = metaLabel.trim();
+    const modelName = metaModelName.trim();
+    onMetaSave?.(label, modelName || undefined);
+    setEditingMeta(false);
+  };
+
+  const handleMetaCancel = () => {
+    setMetaLabel(boardLabel ?? '');
+    setMetaModelName(boardModelName ?? '');
+    setEditingMeta(false);
+  };
+
   return (
     <aside className="w-60 bg-gray-50 border-r border-gray-200 flex flex-col h-full">
-      <div className="p-4 border-b border-gray-200">
-        <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Model</h2>
+      <div className="p-4 border-b border-gray-200 flex flex-col">
+        {editingMeta ? (
+          <div className="space-y-2">
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Board label</label>
+              <input
+                ref={metaLabelRef}
+                autoFocus
+                value={metaLabel}
+                onChange={(e) => setMetaLabel(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleMetaSave();
+                  if (e.key === 'Escape') handleMetaCancel();
+                }}
+                className="w-full px-2 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Model name (JS identifier)</label>
+              <input
+                value={metaModelName}
+                onChange={(e) => setMetaModelName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleMetaSave();
+                  if (e.key === 'Escape') handleMetaCancel();
+                }}
+                placeholder="e.g. myModel"
+                className="w-full px-2 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={handleMetaSave}
+                className="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600 disabled:bg-gray-300"
+              >
+                Save
+              </button>
+              <button
+                onClick={handleMetaCancel}
+                className="px-3 py-1 text-gray-700 bg-gray-200 rounded text-sm hover:bg-gray-300"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between cursor-pointer group" onClick={() => setEditingMeta(true)}>
+            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider truncate" title={boardLabel || 'Model'}>
+              {boardLabel || 'Model'}
+            </h2>
+            <span className="text-xs text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity">edit</span>
+          </div>
+        )}
         <p className="text-xs text-gray-500 mt-1">
           Elements available to place in the{activeViewId ? ' current view' : ' view'}
         </p>

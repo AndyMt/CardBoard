@@ -13,6 +13,7 @@ import type { Element } from '../types/Element.js';
 import type { Reference } from '../types/Reference.js';
 import type { View } from '../types/View.js';
 import { quantizeScalar } from '../shared/geometry.js';
+import { isValidModelName } from '../shared/modelNameValidation.js';
 import {
   CARD_DEFAULT_WIDTH,
   CARD_DEFAULT_HEIGHT,
@@ -55,6 +56,8 @@ const App: React.FC<AppProps> = () => {
   // Full model (elements) for the left-hand model panel.
   const [boardElements, setBoardElements] = useState<Element[]>([]);
   const [boardReferences, setBoardReferences] = useState<Reference[]>([]);
+  const [boardLabel, setBoardLabel] = useState<string>('');
+  const [boardModelName, setBoardModelName] = useState<string>('');
 
   const loadBoard = useCallback(async () => {
     const defaultViews: View[] = [
@@ -65,7 +68,7 @@ const App: React.FC<AppProps> = () => {
     setActiveViewId('view-usecase');
 
     try {
-      const response = await fetch('/api/board');
+      const response = await fetch('/api/board' + (boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''));
       if (!response.ok) return;
       const board = await response.json();
       const serverViews: View[] = Array.isArray(board.views) ? board.views : [];
@@ -76,10 +79,12 @@ const App: React.FC<AppProps> = () => {
       }
       setBoardElements(Array.isArray(board.elements) ? board.elements : []);
       setBoardReferences(Array.isArray(board.references) ? board.references : []);
+      setBoardLabel(board.name ?? '');
+      setBoardModelName(board.modelName ?? '');
     } catch (err) {
       console.error('Failed to load board:', err);
     }
-  }, []);
+  }, [boardId]);
 
   useEffect(() => {
     if (!boardId) return;
@@ -263,12 +268,15 @@ const App: React.FC<AppProps> = () => {
   const handleUserConfirm = (
     confirmedBoardId: string,
     confirmedBoardName: string,
+    confirmedModelName: string | undefined,
     confirmedUser: User,
   ) => {
     UserService.getInstance().setStoredUser(confirmedUser);
     UserService.getInstance().setStoredBoardId(confirmedBoardId);
     setUser(confirmedUser);
     setBoardIdState(confirmedBoardId);
+    setBoardLabel(confirmedBoardName);
+    setBoardModelName(confirmedModelName ?? '');
     const ws = WebSocketService.getInstance();
     ws.setBoardId(confirmedBoardId);
     ws.emitUserIdentify({
@@ -276,6 +284,31 @@ const App: React.FC<AppProps> = () => {
       userName: confirmedUser.name,
       boardId: confirmedBoardId,
     });
+  };
+
+  // Save board label and model name metadata
+  const handleBoardMetaSave = async (label: string, modelName: string | undefined) => {
+    if (modelName !== undefined && modelName !== null && modelName !== '' && !isValidModelName(modelName)) {
+      alert('Model name must be a valid JavaScript identifier.');
+      return;
+    }
+    try {
+      const response = await fetch(`/api/boards/${boardId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: label, modelName: modelName ?? undefined }),
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        alert(errData.error || 'Failed to save board metadata.');
+        return;
+      }
+      setBoardLabel(label);
+      setBoardModelName(modelName ?? '');
+    } catch (err) {
+      console.error('Failed to save board metadata:', err);
+      alert('Failed to save board metadata.');
+    }
   };
 
   // Delete user: remove from server directory AND clear local storage, then show goodbye screen
@@ -357,6 +390,9 @@ const App: React.FC<AppProps> = () => {
           references={boardReferences}
           views={views}
           activeViewId={activeViewId}
+          boardLabel={boardLabel}
+          boardModelName={boardModelName}
+          onMetaSave={handleBoardMetaSave}
           onPlace={handlePlace}
           onDelete={handleDeleteElement}
         />

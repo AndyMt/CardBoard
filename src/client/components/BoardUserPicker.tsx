@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { User, USER_COLORS } from '../../types/User.js';
 import UserService from '../services/UserService.js';
+import { isValidModelName } from '../../shared/modelNameValidation.js';
 
 interface BoardUserPickerProps {
-  onConfirm: (boardId: string, boardName: string, user: User) => void;
+  onConfirm: (boardId: string, boardName: string, modelName: string | undefined, user: User) => void;
   initialName?: string;
   initialColor?: string | null;
 }
@@ -27,6 +28,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
   const [boards, setBoards] = useState<BoardSummary[]>([]);
   const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
   const [newBoardName, setNewBoardName] = useState('');
+  const [modelName, setModelName] = useState('');
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -84,14 +86,15 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
   const selectedBoard = boards.find((b) => b.id === selectedBoardId);
   const isCreatingNew = selectedBoardId === 'new';
 
-  const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const finalBoardId = selectedBoardId ?? '';
+    let finalBoardId = selectedBoardId ?? '';
     const finalBoardName =
       selectedBoard?.name ??
       (isCreatingNew ? newBoardName.trim() : '');
+    const finalModelName = isCreatingNew ? modelName.trim() : undefined;
 
     if (!finalBoardId) {
       setError('Please select or create a board.');
@@ -99,6 +102,10 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
     }
     if (isCreatingNew && !newBoardName.trim()) {
       setError('Please enter a board name.');
+      return;
+    }
+    if (isCreatingNew && modelName.trim() !== '' && !isValidModelName(modelName.trim())) {
+      setError('Model name must be a valid JavaScript identifier.');
       return;
     }
     if (!name || name.trim() === '') {
@@ -121,6 +128,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
             name: newBoardName.trim(),
             creatorId: '', // will be filled by user registration below
             creatorName: name.trim(),
+            modelName: modelName.trim() || undefined,
           }),
         });
         if (!createResp.ok) {
@@ -128,6 +136,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
           throw new Error(errData.error || 'Failed to create board.');
         }
         const created = await createResp.json();
+        finalBoardId = created.id;
         setSelectedBoardId(created.id);
       }
 
@@ -137,7 +146,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
       );
       UserService.getInstance().setStoredUser(result.user);
       UserService.getInstance().setStoredBoardId(finalBoardId);
-      onConfirm(finalBoardId, finalBoardName, result.user);
+      onConfirm(finalBoardId, finalBoardName, finalModelName, result.user);
     } catch (err) {
       setError((err as Error).message || 'Failed to join board.');
     } finally {
@@ -186,6 +195,13 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
                   placeholder="New board name"
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   autoFocus
+                />
+                <input
+                  type="text"
+                  value={modelName}
+                  onChange={(e) => setModelName(e.target.value)}
+                  placeholder="Model name (JS identifier, optional)"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none mt-2"
                 />
               </div>
             )}
@@ -251,6 +267,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
                 submitting ||
                 !selectedBoardId ||
                 (isCreatingNew && !newBoardName.trim()) ||
+                (isCreatingNew && modelName.trim() !== '' && !isValidModelName(modelName.trim())) ||
                 !name ||
                 !color ||
                 noColorsAvailable

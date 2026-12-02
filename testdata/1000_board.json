@@ -359,5 +359,7 @@
     }
   ],
   "lastUpdated": "2026-11-28T14:12:08.587Z",
-  "version": "202611271647"
+  "version": "202611271647",
+  "name": "Testboard",
+  "modelName": "TestModel"
 }

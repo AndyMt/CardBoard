@@ -1,4 +1,5 @@
 import { User } from '../../types/User.js';
+import WebSocketService from './WebSocketService.js';
 
 const API_BASE_URL = '/api';
 const LOCAL_STORAGE_KEY = 'cardboard_user';
@@ -14,6 +15,11 @@ class UserService {
       UserService.instance = new UserService();
     }
     return UserService.instance;
+  }
+
+  private boardQuery(): string {
+    const boardId = WebSocketService.getInstance().getBoardId();
+    return boardId ? `?boardId=${encodeURIComponent(boardId)}` : '';
   }
 
   getStoredUser(): User | null {
@@ -85,7 +91,7 @@ class UserService {
 
   /** Fetch the directory from the server, update the cache, and notify subscribers. */
   async refreshUsers(): Promise<User[]> {
-    const response = await fetch(`${API_BASE_URL}/users`);
+    const response = await fetch(`${API_BASE_URL}/users${this.boardQuery()}`);
     if (!response.ok) {
       throw new Error(`Failed to fetch users: ${response.statusText}`);
     }
@@ -117,7 +123,7 @@ class UserService {
 
   async getUserByName(name: string): Promise<User | null> {
     try {
-      const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(name)}`);
+      const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(name)}${this.boardQuery()}`);
       if (response.status === 404) {
         return null;
       }
@@ -134,7 +140,7 @@ class UserService {
   }
 
   async registerUser(name: string, color: string): Promise<{ user: User; created: boolean }> {
-    const response = await fetch(`${API_BASE_URL}/users`, {
+    const response = await fetch(`${API_BASE_URL}/users${this.boardQuery()}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -168,7 +174,7 @@ class UserService {
   }
 
   async updateUser(id: string, updates: Partial<User>): Promise<User> {
-    const response = await fetch(`${API_BASE_URL}/users/${id}`, {
+    const response = await fetch(`${API_BASE_URL}/users/${id}${this.boardQuery()}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -186,7 +192,7 @@ class UserService {
   }
 
   async removeUser(id: string): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/users/${id}`, {
+    const response = await fetch(`${API_BASE_URL}/users/${id}${this.boardQuery()}`, {
       method: 'DELETE',
     });
 
