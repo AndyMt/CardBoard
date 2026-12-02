@@ -98,14 +98,14 @@ function lowerFirst(value: string): string {
   return value.charAt(0).toLowerCase() + value.slice(1);
 }
 
-export function buildSysML(board: { elements: Element[]; references: Reference[] }, viewId?: string, modelName?: string): string {
+export function buildSysML(board: { elements: Element[]; references: Reference[] }, viewId?: string, packageName?: string): string {
   const cards = board.elements.filter((e) => e.elementType === 'card') as Card[];
   const groups = board.elements.filter((e) => e.elementType === 'group') as Group[];
   const references = board.references ?? [];
 
-  const boardName = (board as { name?: string; modelName?: string }).name ?? '';
+  const boardName = (board as { title?: string; packageName?: string }).title ?? '';
   const rootPackageName =
-    modelName ??
+    packageName ??
     (boardName ? cleanBoardNameForPackage(boardName) : 'FunctionalModel');
 
   const relevantReferences = viewId ? references.filter((r) => r.viewId === viewId) : references;
@@ -248,13 +248,13 @@ export async function downloadSysMLExport(): Promise<void> {
   const sysml = buildSysML(
     { elements: board.elements ?? [], references: board.references ?? [] },
     functionalView?.id,
-    board.modelName,
+    board.packageName,
   );
   const blob = new Blob([sysml], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = SYSML_FILENAME;
+  a.download = board.packageName ? `${board.packageName}.sysml` : SYSML_FILENAME;
   a.style.display = 'none';
   document.body.appendChild(a);
   a.click();

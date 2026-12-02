@@ -10,12 +10,12 @@ export interface BoardModel {
   references: Reference[];
   version?: string;
   lastUpdated: string;
-  name: string;
+  title: string;
   creatorId?: string;
-  modelName?: string;
+  packageName?: string;
 }
 
-export const createDefaultBoard = (name?: string, creatorId?: string, modelName?: string): BoardModel => {
+export const createDefaultBoard = (title?: string, creatorId?: string, packageName?: string): BoardModel => {
   const defaultView: View = {
     id: `view-${Date.now()}`,
     name: 'Usecase',
@@ -33,9 +33,9 @@ export const createDefaultBoard = (name?: string, creatorId?: string, modelName?
     references: [],
     version: undefined,
     lastUpdated: new Date().toISOString(),
-    name: name ?? '',
+    title: title ?? '',
     creatorId: creatorId ?? undefined,
-    modelName: modelName ?? undefined,
+    packageName: packageName ?? undefined,
   };
 };
 

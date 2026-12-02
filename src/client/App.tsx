@@ -13,7 +13,7 @@ import type { Element } from '../types/Element.js';
 import type { Reference } from '../types/Reference.js';
 import type { View } from '../types/View.js';
 import { quantizeScalar } from '../shared/geometry.js';
-import { isValidModelName } from '../shared/modelNameValidation.js';
+import { isValidPackageName } from '../shared/packageNameValidation.js';
 import {
   CARD_DEFAULT_WIDTH,
   CARD_DEFAULT_HEIGHT,
@@ -56,8 +56,8 @@ const App: React.FC<AppProps> = () => {
   // Full model (elements) for the left-hand model panel.
   const [boardElements, setBoardElements] = useState<Element[]>([]);
   const [boardReferences, setBoardReferences] = useState<Reference[]>([]);
-  const [boardLabel, setBoardLabel] = useState<string>('');
-  const [boardModelName, setBoardModelName] = useState<string>('');
+  const [boardTitle, setBoardTitle] = useState<string>('');
+  const [boardPackageName, setBoardPackageName] = useState<string>('');
 
   const loadBoard = useCallback(async () => {
     const defaultViews: View[] = [
@@ -79,8 +79,8 @@ const App: React.FC<AppProps> = () => {
       }
       setBoardElements(Array.isArray(board.elements) ? board.elements : []);
       setBoardReferences(Array.isArray(board.references) ? board.references : []);
-      setBoardLabel(board.name ?? '');
-      setBoardModelName(board.modelName ?? '');
+      setBoardTitle(board.title ?? '');
+      setBoardPackageName(board.packageName ?? '');
     } catch (err) {
       console.error('Failed to load board:', err);
     }
@@ -286,25 +286,25 @@ const App: React.FC<AppProps> = () => {
     });
   };
 
-  // Save board label and model name metadata
-  const handleBoardMetaSave = async (label: string, modelName: string | undefined) => {
-    if (modelName !== undefined && modelName !== null && modelName !== '' && !isValidModelName(modelName)) {
-      alert('Model name must be a valid JavaScript identifier.');
+  // Save board title and package name metadata
+  const handleBoardMetaSave = async (label: string, packageName: string | undefined) => {
+    if (packageName !== undefined && packageName !== null && packageName !== '' && !isValidPackageName(packageName)) {
+      alert('Package name must be a valid JavaScript identifier.');
       return;
     }
     try {
       const response = await fetch(`/api/boards/${boardId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: label, modelName: modelName ?? undefined }),
+        body: JSON.stringify({ title: label, packageName: packageName ?? undefined }),
       });
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
         alert(errData.error || 'Failed to save board metadata.');
         return;
       }
-      setBoardLabel(label);
-      setBoardModelName(modelName ?? '');
+      setBoardTitle(label);
+      setBoardPackageName(packageName ?? '');
     } catch (err) {
       console.error('Failed to save board metadata:', err);
       alert('Failed to save board metadata.');
@@ -390,8 +390,8 @@ const App: React.FC<AppProps> = () => {
           references={boardReferences}
           views={views}
           activeViewId={activeViewId}
-          boardLabel={boardLabel}
-          boardModelName={boardModelName}
+          boardTitle={boardTitle}
+          boardPackageName={boardPackageName}
           onMetaSave={handleBoardMetaSave}
           onPlace={handlePlace}
           onDelete={handleDeleteElement}

@@ -2,17 +2,17 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { User, USER_COLORS } from '../../types/User.js';
 import WebSocketService from '../services/WebSocketService.js';
 import UserService from '../services/UserService.js';
-import { isValidModelName } from '../../shared/modelNameValidation.js';
+import { isValidPackageName } from '../../shared/packageNameValidation.js';
 
 interface BoardUserPickerProps {
-  onConfirm: (boardId: string, boardName: string, modelName: string | undefined, user: User) => void;
+  onConfirm: (boardId: string, boardName: string, packageName: string | undefined, user: User) => void;
   initialName?: string;
   initialColor?: string | null;
 }
 
 interface BoardSummary {
   id: string;
-  name: string;
+  title: string;
   creatorId?: string;
 }
 
@@ -29,7 +29,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
   const [boards, setBoards] = useState<BoardSummary[]>([]);
   const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
   const [newBoardName, setNewBoardName] = useState('');
-  const [modelName, setModelName] = useState('');
+  const [packageName, setPackageName] = useState('');
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -93,9 +93,9 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
 
     let finalBoardId = selectedBoardId ?? '';
     const finalBoardName =
-      selectedBoard?.name ??
+      selectedBoard?.title ??
       (isCreatingNew ? newBoardName.trim() : '');
-    const finalModelName = isCreatingNew ? modelName.trim() : undefined;
+    const finalPackageName = isCreatingNew ? packageName.trim() : undefined;
 
     if (!finalBoardId) {
       setError('Please select or create a board.');
@@ -105,8 +105,8 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
       setError('Please enter a board name.');
       return;
     }
-    if (isCreatingNew && modelName.trim() !== '' && !isValidModelName(modelName.trim())) {
-      setError('Model name must be a valid JavaScript identifier.');
+    if (isCreatingNew && packageName.trim() !== '' && !isValidPackageName(packageName.trim())) {
+      setError('Package name must be a valid JavaScript identifier.');
       return;
     }
     if (!name || name.trim() === '') {
@@ -133,7 +133,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
             name: newBoardName.trim(),
             creatorId: '', // will be filled by user registration below
             creatorName: name.trim(),
-            modelName: modelName.trim() || undefined,
+            packageName: packageName.trim() || undefined,
           }),
         });
         if (!createResp.ok) {
@@ -153,7 +153,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
       );
       UserService.getInstance().setStoredUser(result.user);
       UserService.getInstance().setStoredBoardId(finalBoardId);
-      onConfirm(finalBoardId, finalBoardName, finalModelName, result.user);
+      onConfirm(finalBoardId, finalBoardName, finalPackageName, result.user);
     } catch (err) {
       setError((err as Error).message || 'Failed to join board.');
     } finally {
@@ -188,7 +188,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
               <option value="">Select a board...</option>
               {boards.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name}
+                  {b.title}
                 </option>
               ))}
               <option value="new">Create new board</option>
@@ -205,9 +205,9 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
                 />
                 <input
                   type="text"
-                  value={modelName}
-                  onChange={(e) => setModelName(e.target.value)}
-                  placeholder="Model name (JS identifier, optional)"
+                  value={packageName}
+                  onChange={(e) => setPackageName(e.target.value)}
+                  placeholder="Package name (JS identifier, optional)"
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none mt-2"
                 />
               </div>
@@ -274,7 +274,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
                 submitting ||
                 !selectedBoardId ||
                 (isCreatingNew && !newBoardName.trim()) ||
-                (isCreatingNew && modelName.trim() !== '' && !isValidModelName(modelName.trim())) ||
+                (isCreatingNew && packageName.trim() !== '' && !isValidPackageName(packageName.trim())) ||
                 !name ||
                 !color ||
                 noColorsAvailable

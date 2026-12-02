@@ -10,7 +10,7 @@ const RESERVED_WORDS = new Set([
 ]);
 
 /** Returns true if `name` is a valid JavaScript identifier (variable name). */
-export function isValidModelName(name: string): boolean {
+export function isValidPackageName(name: string): boolean {
   if (!name || typeof name !== 'string') return false;
   if (RESERVED_WORDS.has(name)) return false;
   if (!/^[A-Za-z_$]/.test(name.charAt(0))) return false;

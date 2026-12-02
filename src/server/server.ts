@@ -18,7 +18,7 @@ import { UserService } from './services/UserService.js';
 import { WebSocketController } from './controller/WebSocketController.js';
 import { CursorService } from './services/CursorService.js';
 import { quantizeGeometry } from '../shared/geometry.js';
-import { isValidModelName } from '../shared/modelNameValidation.js';
+import { isValidPackageName } from '../shared/packageNameValidation.js';
 import { buildBoardExportCsv, getExportFilename, type BoardExportType } from './utils/csvExport.js';
 import { normalizeBoard } from './utils/boardNormalization.js';
 
@@ -95,7 +95,7 @@ async function localMutation(
       views: [...board.views],
       references: [...board.references],
       lastUpdated: board.lastUpdated,
-      name: board.name,
+      title: board.title,
       creatorId: board.creatorId,
     };
     const result = mutate(draft);
@@ -205,7 +205,7 @@ app.post('/api/board', async (req, res) => {
       views: Array.isArray(incoming?.views) ? incoming.views : [],
       references: Array.isArray(incoming?.references) ? incoming.references : [],
       lastUpdated: incoming?.lastUpdated || new Date().toISOString(),
-      name: incoming?.name || '',
+      title: incoming?.title || '',
       creatorId: incoming?.creatorId || undefined,
     }), senderSocketId(req), boardId);
     res.json({ success: true, board });
@@ -512,7 +512,7 @@ app.get('/api/boards', async (req, res) => {
         const board = await new JSONPersistence(boardId).readBoard();
         boards.push({
           id: boardId,
-          name: board.name,
+          title: board.title,
           creatorId: board.creatorId,
         });
       } catch (err) {
@@ -529,13 +529,13 @@ app.get('/api/boards', async (req, res) => {
 
 app.post('/api/boards', async (req, res) => {
   try {
-    const { name, creatorId, creatorName, modelName } = req.body || {};
-    if (!name || typeof name !== 'string' || name.trim() === '') {
-      return res.status(400).json({ error: 'Board name is required' });
+    const { title, creatorId, creatorName, packageName } = req.body || {};
+    if (!title || typeof title !== 'string' || title.trim() === '') {
+      return res.status(400).json({ error: 'Board title is required' });
     }
-    if (modelName !== undefined && modelName !== null && modelName !== '') {
-      if (typeof modelName !== 'string' || !isValidModelName(modelName)) {
-        return res.status(400).json({ error: 'modelName must be a valid JavaScript identifier' });
+    if (packageName !== undefined && packageName !== null && packageName !== '') {
+      if (typeof packageName !== 'string' || !isValidPackageName(packageName)) {
+        return res.status(400).json({ error: 'packageName must be a valid JavaScript identifier' });
       }
     }
     const boardId = Date.now().toString();
@@ -544,7 +544,7 @@ app.post('/api/boards', async (req, res) => {
       persistence: new UserPersistence(boardId),
       boardId,
     });
-    const defaultBoard = createDefaultBoard(name.trim(), creatorId || undefined, modelName ?? undefined);
+    const defaultBoard = createDefaultBoard(title.trim(), creatorId || undefined, packageName ?? undefined);
     defaultBoard.lastUpdated = new Date().toISOString();
     defaultBoard.version = Date.now().toString();
     await persistence.mutateBoard(() => defaultBoard);
@@ -556,7 +556,7 @@ app.post('/api/boards', async (req, res) => {
         await userService.createUser(creatorName || `User ${creatorId}`, '#005599');
       }
     }
-    res.status(201).json({ id: boardId, name: name.trim(), modelName: defaultBoard.modelName });
+    res.status(201).json({ id: boardId, title: title.trim(), packageName: defaultBoard.packageName });
   } catch (error) {
     console.error('Failed to create board:', error);
     res.status(500).json({ error: 'Failed to create board' });
@@ -566,23 +566,23 @@ app.post('/api/boards', async (req, res) => {
 app.put('/api/boards/:boardId', async (req, res) => {
   try {
     const boardId = req.params.boardId;
-    const { name, modelName } = req.body || {};
-    if (modelName !== undefined && modelName !== null && modelName !== '') {
-      if (typeof modelName !== 'string' || !isValidModelName(modelName)) {
-        return res.status(400).json({ error: 'modelName must be a valid JavaScript identifier' });
+    const { title, packageName } = req.body || {};
+    if (packageName !== undefined && packageName !== null && packageName !== '') {
+      if (typeof packageName !== 'string' || !isValidPackageName(packageName)) {
+        return res.status(400).json({ error: 'packageName must be a valid JavaScript identifier' });
       }
     }
     const persistence = new JSONPersistence(boardId);
     const board = await persistence.readBoard();
-    if (name !== undefined && name !== null) {
-      board.name = name.trim();
+    if (title !== undefined && title !== null) {
+      board.title = title.trim();
     }
-    if (modelName !== undefined && modelName !== null) {
-      board.modelName = modelName === '' ? undefined : modelName;
+    if (packageName !== undefined && packageName !== null) {
+      board.packageName = packageName === '' ? undefined : packageName;
     }
     const saved = await persistence.mutateBoard(() => board);
     wsController.broadcastBoardUpdate(saved, undefined, boardId);
-    res.json({ id: boardId, name: saved.name, modelName: saved.modelName });
+    res.json({ id: boardId, title: saved.title, packageName: saved.packageName });
   } catch (error) {
     console.error('Failed to update board metadata:', error);
     res.status(500).json({ error: 'Failed to update board metadata' });

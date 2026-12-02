@@ -11,9 +11,9 @@ interface ModelPanelProps {
   references: Reference[];
   views: View[];
   activeViewId?: string;
-  boardLabel?: string;
-  boardModelName?: string;
-  onMetaSave?: (label: string, modelName: string | undefined) => void;
+  boardTitle?: string;
+  boardPackageName?: string;
+  onMetaSave?: (label: string, packageName: string | undefined) => void;
   onPlace?: (elementId: string, elementType: 'card' | 'group', x: number, y: number) => void;
   onDelete?: (elementId: string, elementType: 'card' | 'group') => void;
 }
@@ -23,8 +23,8 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
   references,
   views,
   activeViewId,
-  boardLabel,
-  boardModelName,
+  boardTitle,
+  boardPackageName,
   onMetaSave,
   onPlace,
   onDelete,
@@ -37,17 +37,17 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
 
   // Inline meta-edit state
   const [editingMeta, setEditingMeta] = useState(false);
-  const [metaLabel, setMetaLabel] = useState(boardLabel ?? '');
-  const [metaModelName, setMetaModelName] = useState(boardModelName ?? '');
+  const [metaLabel, setMetaLabel] = useState(boardTitle ?? '');
+  const [metaPackageName, setMetaPackageName] = useState(boardPackageName ?? '');
   const metaLabelRef = useRef<HTMLInputElement>(null);
 
-  // Sync edit-state from props when board label/modelName changes (e.g. after load).
+  // Sync edit-state from props when board title/packageName changes (e.g. after load).
   // useState initial value is only read on first mount, so changed props would otherwise
   // be ignored until an explicit cancel re-syncs them (handleMetaCancel does that).
   useEffect(() => {
-    setMetaLabel(boardLabel ?? '');
-    setMetaModelName(boardModelName ?? '');
-  }, [boardLabel, boardModelName]);
+    setMetaLabel(boardTitle ?? '');
+    setMetaPackageName(boardPackageName ?? '');
+  }, [boardTitle, boardPackageName]);
 
   const startDrag = (elementId: string, elementType: 'card' | 'group') => (e: React.DragEvent) => {
     e.dataTransfer.setData('application/cardboard-element', JSON.stringify({ elementId, elementType }));
@@ -76,14 +76,14 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
 
   const handleMetaSave = () => {
     const label = metaLabel.trim();
-    const modelName = metaModelName.trim();
-    onMetaSave?.(label, modelName || undefined);
+    const packageName = metaPackageName.trim();
+    onMetaSave?.(label, packageName || undefined);
     setEditingMeta(false);
   };
 
   const handleMetaCancel = () => {
-    setMetaLabel(boardLabel ?? '');
-    setMetaModelName(boardModelName ?? '');
+    setMetaLabel(boardTitle ?? '');
+    setMetaPackageName(boardPackageName ?? '');
     setEditingMeta(false);
   };
 
@@ -107,15 +107,15 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Model name (JS identifier)</label>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Package name (JS identifier)</label>
               <input
-                value={metaModelName}
-                onChange={(e) => setMetaModelName(e.target.value)}
+                value={metaPackageName}
+                onChange={(e) => setMetaPackageName(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleMetaSave();
                   if (e.key === 'Escape') handleMetaCancel();
                 }}
-                placeholder="e.g. myModel"
+                placeholder="e.g. myPackage"
                 className="w-full px-2 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm"
               />
             </div>
@@ -136,8 +136,8 @@ export const ModelPanel: React.FC<ModelPanelProps> = ({
           </div>
         ) : (
           <div className="flex items-center justify-between cursor-pointer group" onClick={() => setEditingMeta(true)}>
-            <h2 className="text-sm font-semibold text-gray-700 truncate" title={boardLabel || 'Model'}>
-              {boardLabel || 'Model'}
+            <h2 className="text-sm font-semibold text-gray-700 truncate" title={boardTitle || 'Model'}>
+              {boardTitle || 'Model'}
             </h2>
             <span className="text-xs text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity">edit</span>
           </div>
