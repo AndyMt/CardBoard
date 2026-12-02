@@ -1145,6 +1145,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
         const { elements } = await boardService.addCard(newCard);
         console.log('BoardView handleBoardClick addCard result elements=', elements.length);
         setCards(elements.filter((e) => e.elementType === 'card') as CardType[]);
+        elementTypeRef.current.set(cardId, 'card');
         onElementAdded?.(elements);
         const refId = await boardService.getNewId('ref');
         console.log('BoardView handleBoardClick new ref id', refId);
@@ -1152,6 +1153,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
         const { references } = await boardService.addReference(ref);
         console.log('BoardView handleBoardClick addReference result refs=', references.length);
         setReferences(references);
+        onReferencesChanged?.(references);
         setAutoFocusId(cardId);
       } catch (err) {
         console.error('Failed to add card:', err);
@@ -1166,6 +1168,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
         const { elements } = await boardService.addGroup(newGroup);
         console.log('BoardView handleBoardClick addGroup result elements=', elements.length);
         setGroups(elements.filter((e) => e.elementType === 'group') as GroupType[]);
+        elementTypeRef.current.set(groupId, 'group');
         onElementAdded?.(elements);
         const refId = await boardService.getNewId('ref');
         console.log('BoardView handleBoardClick new ref id', refId);
@@ -1173,6 +1176,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
         const { references } = await boardService.addReference(ref);
         console.log('BoardView handleBoardClick addReference result refs=', references.length);
         setReferences(references);
+        onReferencesChanged?.(references);
         setAutoFocusId(groupId);
       } catch (err) {
         console.error('Failed to add group:', err);

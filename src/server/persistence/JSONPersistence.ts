@@ -120,13 +120,16 @@ export class JSONPersistence {
 
   private readBoardUnlocked(): BoardModel {
     if (!fs.existsSync(this.filePath)) {
+      console.error(`[JSONPersistence.readBoardUnlocked] file=${this.filePath} NOT FOUND`);
       console.log(`Board file not found at ${this.filePath}; loading default empty board`);
       return createDefaultBoard();
     }
     const data = fs.readJsonSync(this.filePath);
+    console.error(`[JSONPersistence.readBoardUnlocked] file=${this.filePath} elementsInFile=${data.elements?.length ?? 0} version=${data.version}`);
 
     // Version gating: disregard boards with missing or stale version
     if (this.versionIsStale(data.version)) {
+      console.error(`[JSONPersistence.readBoardUnlocked] file=${this.filePath} VERSION STALE: ${data.version} < ${MIN_BUILD_NUMBER}`);
       this.rejectBoard(`version ${data.version ?? 'missing'} below MIN_BUILD_NUMBER ${MIN_BUILD_NUMBER}`);
       return createDefaultBoard();
     }
@@ -163,10 +166,12 @@ export class JSONPersistence {
     await this.acquireLock();
     try {
       const current = this.readBoardUnlocked();
+      console.error(`[JSONPersistence.mutateBoard] file=${this.filePath} elementsBefore=${current.elements.length} version=${current.version}`);
       const result = await mutator(current);
       const next = (result && typeof result === 'object' && 'elements' in result)
         ? result as BoardModel
         : current;
+      console.error(`[JSONPersistence.mutateBoard] file=${this.filePath} elementsAfter=${next.elements.length} version=${next.version}`);
       return this.writeBoardUnlocked(next);
     } finally {
       this.releaseLock();
