@@ -40,7 +40,7 @@ export class JSONPersistence {
   private lockPath: string;
   private backupDir: string;
 
-  constructor(boardId: string = '1000', filePath?: string) {
+  constructor(boardId: string, filePath?: string) {
     this.filePath = filePath ? path.resolve(process.cwd(), filePath) : path.resolve(process.cwd(), `data/${boardId}_board.json`);
     this.lockPath = `${this.filePath}.lock`;
     this.backupDir = path.resolve(process.cwd(), 'data/backups');

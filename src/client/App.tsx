@@ -43,6 +43,9 @@ const App: React.FC<AppProps> = () => {
   const [goodbye, setGoodbye] = useState<boolean>(false);
   const [connectedUsers, setConnectedUsers] = useState<number>(0);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+  const [boardId, setBoardIdState] = useState<string>(() => {
+    return UserService.getInstance().getStoredBoardId() ?? '1000';
+  });
   const [suggestedName, setSuggestedName] = useState<string>('');
   const [suggestedColor, setSuggestedColor] = useState<string | null>(null);
 
@@ -196,9 +199,13 @@ const App: React.FC<AppProps> = () => {
   // Connect to the WebSocket and subscribe to real-time updates
   useEffect(() => {
     const ws = WebSocketService.getInstance();
+    ws.setBoardId(boardId);
     ws.connect();
 
     const unsubscribeBoard = ws.onBoardUpdate((payload) => {
+      if (payload.boardId !== boardId) {
+        return;
+      }
       if (ws.isRecentLocalMutation()) {
         return;
       }
@@ -210,11 +217,17 @@ const App: React.FC<AppProps> = () => {
     });
 
     const unsubscribeUsers = ws.onUsersUpdate((payload: UsersUpdatePayload) => {
+      if (payload.boardId !== boardId) {
+        return;
+      }
       setConnectedUsers(payload.count);
       setOnlineUserIds(payload.onlineUserIds ?? []);
     });
 
     const unsubscribeDirectory = ws.onUsersDirectoryUpdate((payload: UserDirectoryUpdatePayload) => {
+      if (payload.boardId !== boardId) {
+        return;
+      }
       UserService.getInstance().setUsers(payload.users);
     });
 
@@ -223,7 +236,7 @@ const App: React.FC<AppProps> = () => {
       unsubscribeUsers();
       unsubscribeDirectory();
     };
-  }, []);
+  }, [boardId]);
 
   // Re-identify this socket with the current user whenever (re)connected,
   // so the server counts this user as online.
@@ -231,10 +244,10 @@ const App: React.FC<AppProps> = () => {
     if (!user) return;
     const ws = WebSocketService.getInstance();
     const unsubscribeConnect = ws.onConnect(() => {
-      ws.emitUserIdentify({ userId: user.id, userName: user.name });
+      ws.emitUserIdentify({ userId: user.id, userName: user.name, boardId });
     });
     if (ws.isConnected()) {
-      ws.emitUserIdentify({ userId: user.id, userName: user.name });
+      ws.emitUserIdentify({ userId: user.id, userName: user.name, boardId });
     }
     return () => unsubscribeConnect();
   }, [user]);
@@ -244,7 +257,7 @@ const App: React.FC<AppProps> = () => {
     UserService.getInstance().setStoredUser(confirmedUser);
     setUser(confirmedUser);
     const ws = WebSocketService.getInstance();
-    ws.emitUserIdentify({ userId: confirmedUser.id, userName: confirmedUser.name });
+    ws.emitUserIdentify({ userId: confirmedUser.id, userName: confirmedUser.name, boardId });
   };
 
   // Delete user: remove from server directory AND clear local storage, then show goodbye screen

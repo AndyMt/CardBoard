@@ -56,7 +56,7 @@ const io = new SocketServer(httpServer, {
   },
 });
 const wsController = new WebSocketController(io, BOARD_ID);
-const cursorService = new CursorService(io);
+const cursorService = new CursorService(io, BOARD_ID);
 
 function senderSocketId(req: express.Request): string | undefined {
   const id = req.headers['x-socket-id'];

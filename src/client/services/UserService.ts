@@ -2,6 +2,7 @@ import { User } from '../../types/User.js';
 
 const API_BASE_URL = '/api';
 const LOCAL_STORAGE_KEY = 'cardboard_user';
+const BOARD_STORAGE_KEY = 'cardboard_board';
 
 class UserService {
   private static instance: UserService;
@@ -40,6 +41,32 @@ class UserService {
       localStorage.removeItem(LOCAL_STORAGE_KEY);
     } catch (err) {
       console.error('Failed to clear user from localStorage:', err);
+    }
+  }
+
+  // ---- Board id -----------------------------------------------------------
+
+  getStoredBoardId(): string | null {
+    try {
+      return localStorage.getItem(BOARD_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  setStoredBoardId(boardId: string): void {
+    try {
+      localStorage.setItem(BOARD_STORAGE_KEY, boardId);
+    } catch (err) {
+      console.error('Failed to store board id in localStorage:', err);
+    }
+  }
+
+  clearStoredBoardId(): void {
+    try {
+      localStorage.removeItem(BOARD_STORAGE_KEY);
+    } catch (err) {
+      console.error('Failed to clear board id from localStorage:', err);
     }
   }
 

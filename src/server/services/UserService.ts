@@ -4,6 +4,7 @@ import type { User } from '../../types/User.js';
 export interface UserServiceOptions {
   onUsersChanged?: () => void;
   persistence?: UserPersistence;
+  boardId?: string;
 }
 
 export class UserService {
@@ -11,7 +12,7 @@ export class UserService {
   private onUsersChanged?: () => void;
 
   constructor(options: UserServiceOptions = {}) {
-    this.persistence = options.persistence ?? new UserPersistence();
+    this.persistence = options.persistence ?? new UserPersistence(options.boardId ?? '1000');
     this.onUsersChanged = options.onUsersChanged;
   }
 

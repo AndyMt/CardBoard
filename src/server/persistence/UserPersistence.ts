@@ -14,7 +14,7 @@ export class UserPersistence {
   private static readonly STALE_LOCK_MS = 5000;
   private static readonly LOCK_WAIT_MS = 5000;
 
-  constructor(boardId: string = '1000', filePath?: string) {
+  constructor(boardId: string, filePath?: string) {
     this.filePath = filePath ? path.resolve(process.cwd(), filePath) : path.resolve(process.cwd(), `data/${boardId}_users.json`);
     this.lockPath = `${this.filePath}.lock`;
     this.ensureDataDirectory();
