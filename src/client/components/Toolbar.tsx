@@ -1,9 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { User } from '../../types/User.js';
+import type { Element } from '../../types/Element.js';
 import type { View } from '../../types/View.js';
+import type { Reference } from '../../types/Reference.js';
 import UserService from '../services/UserService.js';
 import { downloadBoardExport, type ExportType } from '../services/ExportService.js';
 import { downloadSysMLExport } from '../services/exportServiceSysML.js';
+import { computeUsedElementIds, getAllEligibleElementIds } from '../../shared/viewCriteria.js';
 
 // Define tool types
 export type ToolType = 'select' | 'card' | 'group' | 'connection';
@@ -17,6 +20,8 @@ interface ToolbarProps {
   views?: View[];
   activeViewId?: string;
   onViewChange?: (viewId: string) => void;
+  elements?: Element[];
+  references?: Reference[];
   onDeleteUser?: (user: User) => void;
   onLogoutUser?: (user: User) => void;
 }
@@ -29,6 +34,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
   onlineUserIds = [],
   views: viewsProp = [],
   activeViewId: activeViewIdProp = '',
+  elements: elementsProp = [],
+  references: referencesProp = [],
   onViewChange,
   onDeleteUser,
   onLogoutUser,
@@ -68,6 +75,22 @@ const Toolbar: React.FC<ToolbarProps> = ({
   const [knownUsers, setKnownUsers] = useState<User[]>([]);
   const [exportError, setExportError] = useState<string | null>(null);
   const onlineIds = new Set(onlineUserIds);
+
+  const viewHasUnused = useMemo(() => {
+    const map: Record<string, boolean> = {};
+    for (const view of viewsProp) {
+      const usedIds = computeUsedElementIds(elementsProp, referencesProp, view.id, view.type);
+      const allEligibleIds = getAllEligibleElementIds(elementsProp, view.type);
+      map[view.id] = Array.from(allEligibleIds).some((id) => !usedIds.has(id));
+    }
+    return map;
+  }, [elementsProp, referencesProp, viewsProp]);
+
+  const hasUnusedInOtherView = useMemo(() => {
+    return viewsProp.some(
+      (v) => v.id !== activeViewIdProp && viewHasUnused[v.id],
+    );
+  }, [elementsProp, referencesProp, viewsProp, activeViewIdProp]);
 
   const handleExport = useCallback(async (type: ExportType) => {
     setShowDownload(false);
@@ -143,13 +166,22 @@ const Toolbar: React.FC<ToolbarProps> = ({
                   e.stopPropagation();
                   setShowViewMenu((v) => !v);
                 }}
-                className="relative z-50 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm flex items-center space-x-1 hover:bg-gray-50 focus:outline-none"
+                className="min-w-[120px] relative z-50 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm flex items-center space-x-1 hover:bg-gray-50 focus:outline-none"
               >
-                <span>{activeViewIdProp ? viewsProp.find((v) => v.id === activeViewIdProp)?.name : ''}</span>
+                <span className="flex-1 text-left">{activeViewIdProp ? viewsProp.find((v) => v.id === activeViewIdProp)?.name : ''}{viewHasUnused[activeViewIdProp ?? ''] ? ' *' : ''}</span>
+                {hasUnusedInOtherView && (
+                  <span
+                    className="material-symbols-outlined text-yellow-600"
+                    style={{ fontSize: '14px' }}
+                    title="There are other views with unused elements"
+                  >
+                    warning
+                  </span>
+                )}
                 <span className="material-symbols-outlined text-[10px] text-gray-400">expand_more</span>
               </button>
               {showViewMenu && (
-                <div className="absolute z-[60] left-0 top-full mt-1 w-40 bg-white border border-gray-200 rounded-md shadow-lg py-1 overflow-visible">
+                <div className="absolute z-[60] right-0 top-full mt-1 min-w-[120px] bg-white border border-gray-200 rounded-md shadow-lg py-1 overflow-visible">
                   {viewsProp.map((v) => (
                     <button
                       key={v.id}
@@ -162,6 +194,15 @@ const Toolbar: React.FC<ToolbarProps> = ({
                       className={`w-full text-left px-3 py-1.5 text-sm ${v.id === activeViewIdProp ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-700 hover:bg-gray-100'}`}
                     >
                       {v.name}
+                      {viewHasUnused[v.id] && (
+                        <span
+                          className="material-symbols-outlined text-yellow-600"
+                          style={{ fontSize: '14px' }}
+                          title="There are other views with unused elements"
+                        >
+                          warning
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>

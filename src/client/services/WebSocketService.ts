@@ -29,8 +29,8 @@ export interface BoardUpdatePayload {
 }
 
 export interface LiveUpdatePayload {
-  cards: { id: string; x: number; y: number }[];
-  groups: { id: string; x: number; y: number }[];
+  cards: { id: string; x: number; y: number; width?: number; height?: number }[];
+  groups: { id: string; x: number; y: number; width?: number; height?: number }[];
 }
 
 export interface UsersUpdatePayload {

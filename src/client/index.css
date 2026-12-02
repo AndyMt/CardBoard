@@ -6,7 +6,15 @@ html {
   font-size: 80%;
 }
 
-/* Selection glow effect - more visible */
+/* Resize handle - bottom-right corner triangle */
+.resize-handle {
+  background-color: #d1d5db;
+}
+.resize-handle:hover,
+.resize-handle.active {
+  background-color: #93c5fd;
+  box-shadow: 0 0 6px 2px rgba(34, 85, 166, 0.9);
+}
 .card-component.selected,
 .group-component.selected {
   box-shadow: 0 0 6px 2px rgba(34, 85, 166, 0.9);

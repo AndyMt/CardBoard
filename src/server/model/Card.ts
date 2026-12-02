@@ -1,6 +1,6 @@
 import { Card } from '../../types/Card.js';
+import { CARD_MIN_HEIGHT } from '../../shared/element-sizes.js';
 
-const CARD_MIN_HEIGHT = 60;
 const LINE_HEIGHT = 20;
 
 export class CardModel {
