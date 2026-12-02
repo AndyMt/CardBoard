@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import BoardView from './components/BoardView.js';
 import Toolbar from './components/Toolbar.js';
 import ModelPanel from './components/ModelPanel.js';
-import UserPicker from './components/UserPicker.js';
+import BoardUserPicker from './components/BoardUserPicker.js';
 import ToolService, { ToolType } from './services/ToolService.js';
 import UserService from './services/UserService.js';
 import WebSocketService from './services/WebSocketService.js';
@@ -44,7 +44,7 @@ const App: React.FC<AppProps> = () => {
   const [connectedUsers, setConnectedUsers] = useState<number>(0);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
   const [boardId, setBoardIdState] = useState<string>(() => {
-    return UserService.getInstance().getStoredBoardId() ?? '1000';
+    return UserService.getInstance().getStoredBoardId() ?? '';
   });
   const [suggestedName, setSuggestedName] = useState<string>('');
   const [suggestedColor, setSuggestedColor] = useState<string | null>(null);
@@ -82,8 +82,9 @@ const App: React.FC<AppProps> = () => {
   }, []);
 
   useEffect(() => {
+    if (!boardId) return;
     loadBoard();
-  }, [loadBoard]);
+  }, [loadBoard, boardId]);
 
   const handleViewChange = useCallback((viewId: string) => {
     setActiveViewId(viewId);
@@ -171,8 +172,13 @@ const App: React.FC<AppProps> = () => {
     setSelectedTool(tool);
   };
 
-  // On mount, check localStorage for an existing user
+  // On mount, check localStorage for an existing user and board
   useEffect(() => {
+    const storedBoardId = UserService.getInstance().getStoredBoardId();
+    if (storedBoardId) {
+      setBoardIdState(storedBoardId);
+    }
+
     const storedUser = UserService.getInstance().getStoredUser();
     if (storedUser) {
       UserService.getInstance()
@@ -198,6 +204,7 @@ const App: React.FC<AppProps> = () => {
 
   // Connect to the WebSocket and subscribe to real-time updates
   useEffect(() => {
+    if (!boardId) return;
     const ws = WebSocketService.getInstance();
     ws.setBoardId(boardId);
     ws.connect();
@@ -241,7 +248,7 @@ const App: React.FC<AppProps> = () => {
   // Re-identify this socket with the current user whenever (re)connected,
   // so the server counts this user as online.
   useEffect(() => {
-    if (!user) return;
+    if (!user || !boardId) return;
     const ws = WebSocketService.getInstance();
     const unsubscribeConnect = ws.onConnect(() => {
       ws.emitUserIdentify({ userId: user.id, userName: user.name, boardId });
@@ -253,11 +260,22 @@ const App: React.FC<AppProps> = () => {
   }, [user]);
 
   // When a user is confirmed via the picker, persist and show the app
-  const handleUserConfirm = (confirmedUser: User) => {
+  const handleUserConfirm = (
+    confirmedBoardId: string,
+    confirmedBoardName: string,
+    confirmedUser: User,
+  ) => {
     UserService.getInstance().setStoredUser(confirmedUser);
+    UserService.getInstance().setStoredBoardId(confirmedBoardId);
     setUser(confirmedUser);
+    setBoardIdState(confirmedBoardId);
     const ws = WebSocketService.getInstance();
-    ws.emitUserIdentify({ userId: confirmedUser.id, userName: confirmedUser.name, boardId });
+    ws.setBoardId(confirmedBoardId);
+    ws.emitUserIdentify({
+      userId: confirmedUser.id,
+      userName: confirmedUser.name,
+      boardId: confirmedBoardId,
+    });
   };
 
   // Delete user: remove from server directory AND clear local storage, then show goodbye screen
@@ -297,14 +315,14 @@ const App: React.FC<AppProps> = () => {
     return null;
   }
 
-  if (!user) {
+  if (!user || !boardId) {
     return (
       <div className="app h-screen bg-white overflow-hidden flex flex-col">
         <header className="px-6 py-4 text-lg font-medium text-gray-900 border-b border-gray-200">
-          Welcome to CoardBoard
+          Welcome to CardBoard
         </header>
         <div className="flex-1 flex items-center justify-center">
-          <UserPicker
+          <BoardUserPicker
             onConfirm={handleUserConfirm}
             initialName={suggestedName}
             initialColor={suggestedColor}

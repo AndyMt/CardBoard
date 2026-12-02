@@ -1,0 +1,269 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { User, USER_COLORS } from '../../types/User.js';
+import UserService from '../services/UserService.js';
+
+interface BoardUserPickerProps {
+  onConfirm: (boardId: string, boardName: string, user: User) => void;
+  initialName?: string;
+  initialColor?: string | null;
+}
+
+interface BoardSummary {
+  id: string;
+  name: string;
+  creatorId?: string;
+}
+
+const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
+  onConfirm,
+  initialName,
+  initialColor,
+}) => {
+  const [name, setName] = useState(initialName ?? '');
+  const [color, setColor] = useState<string | null>(initialColor ?? null);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [takenColors, setTakenColors] = useState<Set<string>>(new Set());
+  const [boards, setBoards] = useState<BoardSummary[]>([]);
+  const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
+  const [newBoardName, setNewBoardName] = useState('');
+
+  const fetchUsers = useCallback(async () => {
+    try {
+      const users = await UserService.getInstance().getUsers();
+      const taken = new Set(users.map((u) => u.color));
+      setTakenColors(taken);
+    } catch (err) {
+      console.error('Failed to fetch users for color availability:', err);
+    }
+  }, []);
+
+  const fetchBoards = useCallback(async () => {
+    try {
+      const response = await fetch('/api/boards');
+      if (!response.ok) return;
+      const data = await response.json();
+      setBoards(Array.isArray(data.boards) ? data.boards : []);
+    } catch (err) {
+      console.error('Failed to fetch boards:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUsers();
+    fetchBoards();
+    const unsubscribe = UserService.getInstance().onUsersDirectoryUpdate((users) => {
+      setTakenColors(new Set(users.map((u) => u.color)));
+    });
+    return () => unsubscribe();
+  }, [fetchUsers, fetchBoards]);
+
+  const isColorTaken = (c: string) => takenColors.has(c);
+  const noColorsAvailable = USER_COLORS.every((c) => isColorTaken(c));
+
+  // When the entered name matches an existing user, select that user's color.
+  useEffect(() => {
+    const trimmed = name.trim();
+    if (trimmed.length <= 2) return;
+    let cancelled = false;
+    UserService.getInstance()
+      .getUsers()
+      .then((users) => {
+        if (cancelled) return;
+        const existing = users.find((u) => u.name === trimmed);
+        if (existing) {
+          setColor(existing.color);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [name]);
+
+  const selectedBoard = boards.find((b) => b.id === selectedBoardId);
+  const isCreatingNew = selectedBoardId === 'new';
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    const finalBoardId = selectedBoardId ?? '';
+    const finalBoardName =
+      selectedBoard?.name ??
+      (isCreatingNew ? newBoardName.trim() : '');
+
+    if (!finalBoardId) {
+      setError('Please select or create a board.');
+      return;
+    }
+    if (isCreatingNew && !newBoardName.trim()) {
+      setError('Please enter a board name.');
+      return;
+    }
+    if (!name || name.trim() === '') {
+      setError('Please enter a name.');
+      return;
+    }
+    if (!color) {
+      setError('Please select a color.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      // If creating a new board, create it on the server first.
+      if (isCreatingNew) {
+        const createResp = await fetch('/api/boards', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: newBoardName.trim(),
+            creatorId: '', // will be filled by user registration below
+            creatorName: name.trim(),
+          }),
+        });
+        if (!createResp.ok) {
+          const errData = await createResp.json().catch(() => ({}));
+          throw new Error(errData.error || 'Failed to create board.');
+        }
+        const created = await createResp.json();
+        setSelectedBoardId(created.id);
+      }
+
+      const result = await UserService.getInstance().registerUser(
+        name.trim(),
+        color,
+      );
+      UserService.getInstance().setStoredUser(result.user);
+      UserService.getInstance().setStoredBoardId(finalBoardId);
+      onConfirm(finalBoardId, finalBoardName, result.user);
+    } catch (err) {
+      setError((err as Error).message || 'Failed to join board.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-lg">
+        <h2 className="text-lg font-semibold mb-4">Join a board</h2>
+        <p className="text-sm text-gray-600 mb-4">
+          Select an existing board or create a new one, then enter your name
+          and pick a color. Board and user login are stored in this browser.
+        </p>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Board selection */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Board
+            </label>
+            <select
+              value={selectedBoardId ?? ''}
+              onChange={(e) => setSelectedBoardId(e.target.value || null)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            >
+              <option value="">Select a board...</option>
+              {boards.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+              <option value="new">Create new board</option>
+            </select>
+            {isCreatingNew && (
+              <div className="mt-2">
+                <input
+                  type="text"
+                  value={newBoardName}
+                  onChange={(e) => setNewBoardName(e.target.value)}
+                  placeholder="New board name"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  autoFocus
+                />
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Name
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your name"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              autoFocus={!isCreatingNew}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Color
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {USER_COLORS.map((c) => {
+                const taken = isColorTaken(c);
+                const selected = color === c;
+                let swatchClass = 'w-8 h-8 rounded-full border-2';
+                if (taken) {
+                  swatchClass += ' border-gray-300 opacity-50 cursor-not-allowed';
+                } else if (selected) {
+                  swatchClass += ` border-white ring-2 ring-${c}`;
+                } else {
+                  swatchClass += ' border-white';
+                }
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => (taken ? null : setColor(c))}
+                    disabled={taken || noColorsAvailable}
+                    className={swatchClass}
+                    style={{ backgroundColor: c }}
+                    title={taken ? 'Color already taken' : c}
+                    aria-pressed={selected}
+                  />
+                );
+              })}
+            </div>
+            {noColorsAvailable && (
+              <p className="text-xs text-red-500 mt-1">
+                No colors available right now.
+              </p>
+            )}
+          </div>
+
+          {error && <p className="text-sm text-red-500">{error}</p>}
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={
+                submitting ||
+                !selectedBoardId ||
+                (isCreatingNew && !newBoardName.trim()) ||
+                !name ||
+                !color ||
+                noColorsAvailable
+              }
+              className="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
+            >
+              {submitting ? 'Joining...' : 'Join board'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default BoardUserPicker;

@@ -26,13 +26,18 @@ class BoardService {
     return BoardService.instance;
   }
 
+  private boardQuery(): string {
+    const boardId = WebSocketService.getInstance().getBoardId();
+    return boardId ? `?boardId=${encodeURIComponent(boardId)}` : '';
+  }
+
   async getBoard(): Promise<{
     elements: Element[];
     views: View[];
     references: Reference[];
   }> {
     try {
-      const response = await fetch(`${API_BASE_URL}/board`);
+      const response = await fetch(`${API_BASE_URL}/board${this.boardQuery()}`);
       if (!response.ok) {
         throw new Error(`Failed to fetch board: ${response.statusText}`);
       }
@@ -50,7 +55,7 @@ class BoardService {
 
   async getNewId(prefix: string): Promise<string> {
     try {
-      const response = await fetch(`${API_BASE_URL}/board/new-id?prefix=${encodeURIComponent(prefix)}`);
+      const response = await fetch(`${API_BASE_URL}/board/new-id${this.boardQuery()}&prefix=${encodeURIComponent(prefix)}`);
       if (!response.ok) {
         throw new Error(`Failed to get new id: ${response.statusText}`);
       }
@@ -72,7 +77,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/card`, {
+      const response = await fetch(`${API_BASE_URL}/board/card${this.boardQuery()}`, {
         method: 'POST',
         headers: { ...socketHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(card),
@@ -99,7 +104,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/group`, {
+      const response = await fetch(`${API_BASE_URL}/board/group${this.boardQuery()}`, {
         method: 'POST',
         headers: { ...socketHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(group),
@@ -126,7 +131,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/reference`, {
+      const response = await fetch(`${API_BASE_URL}/board/reference${this.boardQuery()}`, {
         method: 'POST',
         headers: { ...socketHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(reference),
@@ -153,7 +158,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/reference/${referenceId}`, {
+      const response = await fetch(`${API_BASE_URL}/board/reference/${referenceId}${this.boardQuery()}`, {
         method: 'PUT',
         headers: { ...socketHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(updates, (_k, v) => (v === undefined ? null : v)),
@@ -180,7 +185,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/reference/${referenceId}`, {
+      const response = await fetch(`${API_BASE_URL}/board/reference/${referenceId}${this.boardQuery()}`, {
         method: 'DELETE',
         headers: socketHeaders(),
       });
@@ -206,7 +211,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/card/${cardId}`, {
+      const response = await fetch(`${API_BASE_URL}/board/card/${cardId}${this.boardQuery()}`, {
         method: 'PUT',
         headers: { ...socketHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
@@ -233,7 +238,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/group/${groupId}`, {
+      const response = await fetch(`${API_BASE_URL}/board/group/${groupId}${this.boardQuery()}`, {
         method: 'PUT',
         headers: { ...socketHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
@@ -262,7 +267,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/batch`, {
+      const response = await fetch(`${API_BASE_URL}/board/batch${this.boardQuery()}`, {
         method: 'PUT',
         headers: { ...socketHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(
@@ -296,7 +301,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/card/${cardId}`, {
+      const response = await fetch(`${API_BASE_URL}/board/card/${cardId}${this.boardQuery()}`, {
         method: 'DELETE',
         headers: socketHeaders(),
       });
@@ -322,7 +327,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/group/${groupId}`, {
+      const response = await fetch(`${API_BASE_URL}/board/group/${groupId}${this.boardQuery()}`, {
         method: 'DELETE',
         headers: socketHeaders(),
       });
@@ -349,7 +354,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/card/${cardId}/connections`, {
+      const response = await fetch(`${API_BASE_URL}/board/card/${cardId}/connections${this.boardQuery()}`, {
         method: 'PUT',
         headers: { ...socketHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ targetCardId, connectionId }),
@@ -378,7 +383,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/card/${cardId}/connections/${connectionId}`, {
+      const response = await fetch(`${API_BASE_URL}/board/card/${cardId}/connections/${connectionId}${this.boardQuery()}`, {
         method: 'DELETE',
         headers: socketHeaders(),
       });
@@ -404,7 +409,7 @@ class BoardService {
   }> {
     try {
       WebSocketService.getInstance().markLocalMutation();
-      const response = await fetch(`${API_BASE_URL}/board/card/${cardId}/connections/${connectionId}/name`, {
+      const response = await fetch(`${API_BASE_URL}/board/card/${cardId}/connections/${connectionId}/name${this.boardQuery()}`, {
         method: 'PUT',
         headers: { ...socketHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
