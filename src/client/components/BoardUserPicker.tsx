@@ -53,8 +53,8 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
   }, [fetchBoards]);
 
   // When the board selection changes, update the board id on the WebSocket service
-  // so color availability reflects only users of that board. With no board selected,
-  // all colors are disabled until a board is chosen.
+  // so color availability reflects only users of that board. With no board selected
+  // (or when creating a new board), all colors are available since no users exist yet.
   useEffect(() => {
     const ws = WebSocketService.getInstance();
     const userService = UserService.getInstance();
@@ -73,7 +73,9 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
 
   const isColorTaken = (c: string) => takenColors.has(c);
   const boardSelected = selectedBoardId !== null && selectedBoardId !== 'new';
-  const noColorsAvailable = !boardSelected || USER_COLORS.every((c) => isColorTaken(c));
+  // Only check color exhaustion when an existing board is selected.
+  // When creating a new board (or none selected), no users exist yet, so all colors are available.
+  const noColorsAvailable = boardSelected && USER_COLORS.every((c) => isColorTaken(c));
 
   // When the entered name matches an existing user, select that user's color.
   useEffect(() => {
@@ -156,7 +158,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            name: newBoardName.trim(),
+            title: newBoardName.trim(),
             creatorId: '', // will be filled by user registration below
             creatorName: name.trim(),
             packageName: finalPackageName,
@@ -264,8 +266,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
             <div className="flex flex-wrap gap-2">
               {USER_COLORS.map((c) => {
                 const taken = isColorTaken(c);
-                const boardSelected = selectedBoardId !== null && selectedBoardId !== 'new';
-                const visuallyTaken = taken || !boardSelected;
+                const visuallyTaken = taken;
                 const matched = matchedUserColor !== null && matchedUserColor === c;
                 const selected = color === c;
                 let swatchClass = 'w-8 h-8 rounded-full border-2 relative';
