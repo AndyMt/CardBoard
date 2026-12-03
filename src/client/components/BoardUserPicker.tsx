@@ -285,16 +285,22 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
                     disabled={!matched && (taken || noColorsAvailable)}
                     className={swatchClass}
                     style={{ backgroundColor: c }}
-                    title={matched ? c : taken ? 'Color already taken' : c}
+                    title={matched && selected ? 'Your current selection' : taken ? 'Color already taken' : undefined}
                     aria-pressed={selected}
                   >
                     {matched && (
-                      <span
-                        className="absolute inset-0 flex items-center justify-center material-symbols-outlined pointer-events-none"
-                        style={{ color: 'white', fontSize: '14px' }}
+                      <svg
+                        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 pointer-events-none"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="white"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       >
-                        person
-                      </span>
+                        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                      </svg>
                     )}
                     {visuallyTaken && !matched && <div className="color-cross" />}
                   </button>
