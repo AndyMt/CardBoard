@@ -14,6 +14,7 @@ import type { Reference } from '../types/Reference.js';
 import type { View } from '../types/View.js';
 import { quantizeScalar } from '../shared/geometry.js';
 import { isValidPackageName } from '../shared/packageNameValidation.js';
+import { derivePackageNameFromTitle } from '../shared/packageName.js';
 import {
   CARD_DEFAULT_WIDTH,
   CARD_DEFAULT_HEIGHT,
@@ -288,7 +289,8 @@ const App: React.FC<AppProps> = () => {
 
   // Save board title and package name metadata
   const handleBoardMetaSave = async (label: string, packageName: string | undefined) => {
-    if (packageName !== undefined && packageName !== null && packageName !== '' && !isValidPackageName(packageName)) {
+    const effectivePackageName = packageName || derivePackageNameFromTitle(label);
+    if (effectivePackageName !== undefined && effectivePackageName !== null && effectivePackageName !== '' && !isValidPackageName(effectivePackageName)) {
       alert('Package name must be a valid JavaScript identifier.');
       return;
     }
@@ -296,7 +298,7 @@ const App: React.FC<AppProps> = () => {
       const response = await fetch(`/api/boards/${boardId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: label, packageName: packageName ?? undefined }),
+        body: JSON.stringify({ title: label, packageName: effectivePackageName ?? undefined }),
       });
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
@@ -304,7 +306,7 @@ const App: React.FC<AppProps> = () => {
         return;
       }
       setBoardTitle(label);
-      setBoardPackageName(packageName ?? '');
+      setBoardPackageName(effectivePackageName ?? '');
     } catch (err) {
       console.error('Failed to save board metadata:', err);
       alert('Failed to save board metadata.');

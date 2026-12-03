@@ -1006,8 +1006,26 @@ export const BoardView: React.FC<BoardViewProps> = ({
     setSelectedItems((prev) => new ElementSelectionController().select(prev, referenceId, ctrlKey));
   };
 
-  const handleAddCardInGroup = async (_x: number, _y: number, _groupId: string) => {
-    // Kept for API compatibility; cards are now placed via the model panel / board click.
+  const handleAddCardInGroup = async (x: number, y: number, groupId: string) => {
+    setSelectedItems([]);
+    if (!activeView?.id) return;
+    const boardService = BoardService.getInstance();
+    try {
+      const cardId = await boardService.getNewId('card');
+      const newCard = createDefaultCardModel(currentUser?.name, currentUser?.color, cardId);
+      const { elements } = await boardService.addCard(newCard);
+      setCards(elements.filter((e) => e.elementType === 'card') as CardType[]);
+      elementTypeRef.current.set(cardId, 'card');
+      onElementAdded?.(elements);
+      const refId = await boardService.getNewId('ref');
+      const ref = createDefaultReference(cardId, x, y, activeView.id, 'card', groupId, refId);
+      const { references } = await boardService.addReference(ref);
+      setReferences(references);
+      onReferencesChanged?.(references);
+      setAutoFocusId(cardId);
+    } catch (err) {
+      console.error('Failed to add card:', err);
+    }
   };
 
   const handleBoardFocus = () => {
@@ -1303,6 +1321,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
             createdBy={group.createdBy}
             createdColor={group.createdColor}
             autoFocus={autoFocusId === group.id}
+            onAddCard={handleAddCardInGroup}
           />
         );
       })}

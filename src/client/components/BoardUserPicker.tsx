@@ -3,6 +3,7 @@ import { User, USER_COLORS } from '../../types/User.js';
 import WebSocketService from '../services/WebSocketService.js';
 import UserService from '../services/UserService.js';
 import { isValidPackageName } from '../../shared/packageNameValidation.js';
+import { derivePackageNameFromTitle } from '../../shared/packageName.js';
 
 interface BoardUserPickerProps {
   onConfirm: (boardId: string, boardName: string, packageName: string | undefined, user: User) => void;
@@ -118,7 +119,9 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
     const finalBoardName =
       selectedBoard?.title ??
       (isCreatingNew ? newBoardName.trim() : '');
-    const finalPackageName = isCreatingNew ? packageName.trim() : undefined;
+    const finalPackageName = isCreatingNew
+      ? (packageName.trim() || derivePackageNameFromTitle(newBoardName.trim()))
+      : undefined;
 
     if (!finalBoardId) {
       setError('Please select or create a board.');
@@ -156,7 +159,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
             name: newBoardName.trim(),
             creatorId: '', // will be filled by user registration below
             creatorName: name.trim(),
-            packageName: packageName.trim() || undefined,
+            packageName: finalPackageName,
           }),
         });
         if (!createResp.ok) {

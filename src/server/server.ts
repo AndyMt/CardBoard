@@ -577,8 +577,13 @@ app.put('/api/boards/:boardId', async (req, res) => {
     if (title !== undefined && title !== null) {
       board.title = title.trim();
     }
-    if (packageName !== undefined && packageName !== null) {
-      board.packageName = packageName === '' ? undefined : packageName;
+    if (packageName !== undefined && packageName !== null && packageName !== '') {
+      if (typeof packageName !== 'string' || !isValidPackageName(packageName)) {
+        return res.status(400).json({ error: 'packageName must be a valid JavaScript identifier' });
+      }
+      board.packageName = packageName;
+    } else if (packageName !== undefined && packageName !== null) {
+      board.packageName = undefined;
     }
     const saved = await persistence.mutateBoard(() => board);
     wsController.broadcastBoardUpdate(saved, undefined, boardId);

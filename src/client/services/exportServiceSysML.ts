@@ -4,6 +4,7 @@ import type { Element } from '../../types/Element.js';
 import type { Reference } from '../../types/Reference.js';
 import type { View } from '../../types/View.js';
 import WebSocketService from './WebSocketService.js';
+import { transliterate, derivePackageNameFromTitle } from '../../shared/packageName.js';
 
 export const SYSML_FILENAME = 'board.sysml';
 
@@ -17,14 +18,6 @@ interface Port {
   direction: 'in' | 'out';
   port: string;
   item: string;
-}
-
-const TRANSLITERATION: Record<string, string> = {
-  ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss',
-};
-
-function transliterate(value: string): string {
-  return value.replace(/[äöüÄÖÜß]/g, (ch) => TRANSLITERATION[ch] ?? ch);
 }
 
 function toIdentifier(raw: string, fallback: string): string {
@@ -43,23 +36,6 @@ function toActionName(raw: string): string {
 
 function toTypeName(raw: string): string {
   return toIdentifier(transliterate(raw.trim()), 'Item');
-}
-
-/** Clean a board label into a valid SysML package name (CamelCase, no underscore). */
-function cleanBoardNameForPackage(name: string): string {
-  const cleaned = transliterate(name)
-    .replace(/[^A-Za-z0-9]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word, i) => {
-      if (word.length === 0) return '';
-      const first = word.charAt(0).toUpperCase();
-      const rest = word.slice(1).toLowerCase();
-      return first + rest;
-    })
-    .join('');
-  return cleaned || 'FunctionalModel';
 }
 
 function uniqueName(base: string, used: Set<string>): string {
@@ -104,9 +80,7 @@ export function buildSysML(board: { elements: Element[]; references: Reference[]
   const references = board.references ?? [];
 
   const boardName = (board as { title?: string; packageName?: string }).title ?? '';
-  const rootPackageName =
-    packageName ??
-    (boardName ? cleanBoardNameForPackage(boardName) : 'FunctionalModel');
+  const rootPackageName = packageName || derivePackageNameFromTitle(boardName);
 
   const relevantReferences = viewId ? references.filter((r) => r.viewId === viewId) : references;
 

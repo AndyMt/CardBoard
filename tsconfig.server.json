@@ -14,5 +14,5 @@
   },
   "include": ["src/server/**/*", "src/types/**/*", "src/shared/**/*"],
 
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "src/shared/packageName.ts"]
 }
