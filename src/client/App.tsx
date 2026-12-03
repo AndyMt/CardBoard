@@ -226,7 +226,6 @@ const App: React.FC<AppProps> = () => {
         setBoardElements(Array.isArray(payload.board.elements) ? payload.board.elements : []);
         setBoardReferences(Array.isArray(payload.board.references) ? payload.board.references : []);
       }
-      window.dispatchEvent(new CustomEvent('board:changed'));
     });
 
     const unsubscribeUsers = ws.onUsersUpdate((payload: UsersUpdatePayload) => {
