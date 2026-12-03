@@ -177,16 +177,18 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Board selection */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Board
-            </label>
-            <select
-              value={selectedBoardId ?? ''}
-              onChange={(e) => setSelectedBoardId(e.target.value || null)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            >
-              <option value="">Select a board...</option>
-              {boards.map((b) => (
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Select or create Board
+              </label>
+              <select
+                className="board-picker w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                value={selectedBoardId ?? ''}
+                onChange={(e) => setSelectedBoardId(e.target.value || null)}
+                required
+                autoFocus={!isCreatingNew}
+              >
+                <option value="" disabled>Select or create Board</option>
+                {boards.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.title}
                 </option>
@@ -215,23 +217,22 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Name
-            </label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                User Name
+              </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              autoFocus={!isCreatingNew}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Color
-            </label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                User Color
+              </label>
             <div className="flex flex-wrap gap-2">
               {USER_COLORS.map((c) => {
                 const taken = isColorTaken(c);

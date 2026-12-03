@@ -72,3 +72,14 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Board picker: grey placeholder when nothing selected, hide dummy option in dropdown */
+select.board-picker:invalid {
+  color: #9ca3af;
+}
+select.board-picker:invalid option:not(:disabled) {
+  color: #111827;
+}
+select.board-picker option:disabled {
+  display: none;
+}
+
