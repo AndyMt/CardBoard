@@ -118,6 +118,12 @@ const Toolbar: React.FC<ToolbarProps> = ({
   }, []);
 
   const handleApplyFas = useCallback(async () => {
+    // Switch to Functional view first so the user sees the algorithm's source context
+    const functionalView = viewsProp.find((v) => v.type === 'Functional');
+    if (functionalView) {
+      onViewChange?.(functionalView.id);
+    }
+
     setShowDownload(false);
     setExportError(null);
     try {
@@ -127,7 +133,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
       setExportError(err instanceof Error ? err.message : 'FAS method failed');
       window.setTimeout(() => setExportError(null), 4000);
     }
-  }, []);
+  }, [viewsProp, onViewChange]);
 
   const fetchUsers = useCallback(async () => {
     try {

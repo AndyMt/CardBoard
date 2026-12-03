@@ -156,6 +156,22 @@ export function buildFasMatrix(board: Board, viewId: string): FasMatrix {
     }
   }
 
+  // Validate: every action in the view must be assigned to a functional group.
+  // Ungrouped actions break F = G · O · Gᵀ because they contribute to no group cell.
+  const unassignedActions = actions.filter((action) => {
+    for (const actionIds of membership.values()) {
+      if (actionIds.has(action.card.id)) {
+        return false;
+      }
+    }
+    return true;
+  });
+  if (unassignedActions.length > 0) {
+    throw new Error(
+      `FAS method aborted: unassigned action card(s) in Functional view: ${unassignedActions.map((a) => a.card.text).join(', ')}`
+    );
+  }
+
   // Object flows: connections between actions in the view.
   const flows: FlowCell[] = [];
   const seenFlows = new Set<string>();
