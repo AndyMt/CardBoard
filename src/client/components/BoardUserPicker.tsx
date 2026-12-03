@@ -31,16 +31,6 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
   const [newBoardName, setNewBoardName] = useState('');
   const [packageName, setPackageName] = useState('');
 
-  const fetchUsers = useCallback(async () => {
-    try {
-      const users = await UserService.getInstance().getUsers();
-      const taken = new Set(users.map((u) => u.color));
-      setTakenColors(taken);
-    } catch (err) {
-      console.error('Failed to fetch users for color availability:', err);
-    }
-  }, []);
-
   const fetchBoards = useCallback(async () => {
     try {
       const response = await fetch('/api/boards');
@@ -53,19 +43,40 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
   }, []);
 
   useEffect(() => {
-    fetchUsers();
     fetchBoards();
     const unsubscribe = UserService.getInstance().onUsersDirectoryUpdate((users) => {
       setTakenColors(new Set(users.map((u) => u.color)));
     });
     return () => unsubscribe();
-  }, [fetchUsers, fetchBoards]);
+  }, [fetchBoards]);
+
+  // When the board selection changes, update the board id on the WebSocket service
+  // so color availability reflects only users of that board. With no board selected,
+  // all colors are disabled until a board is chosen.
+  useEffect(() => {
+    const ws = WebSocketService.getInstance();
+    const userService = UserService.getInstance();
+    if (!selectedBoardId || selectedBoardId === 'new') {
+      ws.setBoardId('');
+      userService.invalidateUsers();
+      setTakenColors(new Set());
+      return;
+    }
+    ws.setBoardId(selectedBoardId);
+    userService.invalidateUsers();
+    userService.getUsers().then((users) => {
+      setTakenColors(new Set(users.map((u) => u.color)));
+    }).catch(() => {});
+  }, [selectedBoardId]);
 
   const isColorTaken = (c: string) => takenColors.has(c);
-  const noColorsAvailable = USER_COLORS.every((c) => isColorTaken(c));
+  const boardSelected = selectedBoardId !== null && selectedBoardId !== 'new';
+  const noColorsAvailable = !boardSelected || USER_COLORS.every((c) => isColorTaken(c));
 
   // When the entered name matches an existing user, select that user's color.
   useEffect(() => {
+    const boardSelected = selectedBoardId !== null && selectedBoardId !== 'new';
+    if (!boardSelected) return;
     const trimmed = name.trim();
     if (trimmed.length <= 2) return;
     let cancelled = false;
@@ -82,7 +93,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [name]);
+  }, [name, selectedBoardId]);
 
   const selectedBoard = boards.find((b) => b.id === selectedBoardId);
   const isCreatingNew = selectedBoardId === 'new';
@@ -171,7 +182,9 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
         <h2 className="text-lg font-semibold mb-4">Join a board</h2>
         <p className="text-sm text-gray-600 mb-4">
           Select an existing board or create a new one, then enter your name
-          and pick a color. Board and user login are stored in this browser.
+          and pick a color. Board and user name are stored in this browser.<br></br>
+          There is no password protection: you can jon with any existing 
+          username on any board if you know it.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -237,9 +250,9 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
               {USER_COLORS.map((c) => {
                 const taken = isColorTaken(c);
                 const selected = color === c;
-                let swatchClass = 'w-8 h-8 rounded-full border-2';
+                let swatchClass = 'w-8 h-8 rounded-full border-2 relative';
                 if (taken) {
-                  swatchClass += ' border-gray-300 opacity-50 cursor-not-allowed';
+                  swatchClass += ' border-gray-300 cursor-not-allowed';
                 } else if (selected) {
                   swatchClass += ` border-white ring-2 ring-${c}`;
                 } else {
@@ -255,11 +268,13 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
                     style={{ backgroundColor: c }}
                     title={taken ? 'Color already taken' : c}
                     aria-pressed={selected}
-                  />
+                  >
+                    {taken && <div className="color-cross" />}
+                  </button>
                 );
               })}
             </div>
-            {noColorsAvailable && (
+            {boardSelected && noColorsAvailable && (
               <p className="text-xs text-red-500 mt-1">
                 No colors available right now.
               </p>
