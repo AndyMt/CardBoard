@@ -6,6 +6,7 @@ import type { Reference } from '../../types/Reference.js';
 import UserService from '../services/UserService.js';
 import { downloadBoardExport, type ExportType } from '../services/ExportService.js';
 import { downloadSysMLExport } from '../services/exportServiceSysML.js';
+import { downloadFasMatrixExport } from '../services/fasService.js';
 import { computeUsedElementIds, getAllEligibleElementIds } from '../../shared/viewCriteria.js';
 
 // Define tool types
@@ -116,6 +117,18 @@ const Toolbar: React.FC<ToolbarProps> = ({
     }
   }, []);
 
+  const handleApplyFas = useCallback(async () => {
+    setShowDownload(false);
+    setExportError(null);
+    try {
+      await downloadFasMatrixExport();
+    } catch (err) {
+      console.error('Failed to apply FAS method:', err);
+      setExportError(err instanceof Error ? err.message : 'FAS method failed');
+      window.setTimeout(() => setExportError(null), 4000);
+    }
+  }, []);
+
   const fetchUsers = useCallback(async () => {
     try {
       const users = await UserService.getInstance().getUsers();
@@ -209,6 +222,15 @@ const Toolbar: React.FC<ToolbarProps> = ({
               )}
             </div>
           </div>
+        <button
+          type="button"
+          onClick={handleApplyFas}
+          className="px-3 py-1.5 rounded-md text-sm font-medium flex items-center space-x-1 bg-gray-100 text-gray-700 hover:bg-gray-200 ml-4"
+          title="Apply FAS Method"
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: '1.8em' }}>functions</span>
+          <span>Apply FAS Method</span>
+        </button>
         <div className="relative">
             <button
               type="button"

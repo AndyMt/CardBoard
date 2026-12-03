@@ -120,6 +120,11 @@ The application shall have the following features:
 - In the Usecase view cards and usecase groups shall be shown in the model panel.
 - In the Functional view cards and functional groups shall be shown in the model panel.
 
+## FAS-as-a-Formula integration
+
+- Cardboard shall support FAS-as-a-Formula integration to transform a functional view into a functional architecture according to SysMLv2
+- The FAS integraton shall create a matrix of elements and their references.
+
 ## Import / Export
 
 - The separator character is `TAB` if more than one column is used.
@@ -146,6 +151,9 @@ The application shall have the following features:
 
 - Add a toolbar item for exporting SysMLv2 a file named "board.sysml".
 - The SysMLv2 export shall include all elements and their relationships of the Functional View.
+
+
+
 
 ## Design choices
 
