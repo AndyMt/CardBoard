@@ -8,8 +8,9 @@ import { normalizeBoardModel } from '../shared/userColorNormalization.js';
 
 const app = express();
 const port = 8080;
-const persistence = new JSONPersistence();
-const userPersistence = new UserPersistence();
+const BOARD_ID = '1000';
+const persistence = new JSONPersistence(BOARD_ID);
+const userPersistence = new UserPersistence(BOARD_ID);
 
 // Middleware
 app.use(cors());

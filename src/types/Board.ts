@@ -7,4 +7,5 @@ export interface Board {
   views: View[];
   references: Reference[];
   version?: string;
+  packageName?: string;
 }

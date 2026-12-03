@@ -3,6 +3,8 @@ import type { Group } from '../../types/Group.js';
 import type { Element } from '../../types/Element.js';
 import type { Reference } from '../../types/Reference.js';
 import type { View } from '../../types/View.js';
+import WebSocketService from './WebSocketService.js';
+import { transliterate, derivePackageNameFromTitle } from '../../shared/packageName.js';
 
 export const SYSML_FILENAME = 'board.sysml';
 
@@ -16,14 +18,6 @@ interface Port {
   direction: 'in' | 'out';
   port: string;
   item: string;
-}
-
-const TRANSLITERATION: Record<string, string> = {
-  ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss',
-};
-
-function transliterate(value: string): string {
-  return value.replace(/[äöüÄÖÜß]/g, (ch) => TRANSLITERATION[ch] ?? ch);
 }
 
 function toIdentifier(raw: string, fallback: string): string {
@@ -80,10 +74,13 @@ function lowerFirst(value: string): string {
   return value.charAt(0).toLowerCase() + value.slice(1);
 }
 
-export function buildSysML(board: { elements: Element[]; references: Reference[] }, viewId?: string): string {
+export function buildSysML(board: { elements: Element[]; references: Reference[] }, viewId?: string, packageName?: string): string {
   const cards = board.elements.filter((e) => e.elementType === 'card') as Card[];
   const groups = board.elements.filter((e) => e.elementType === 'group') as Group[];
   const references = board.references ?? [];
+
+  const boardName = (board as { title?: string; packageName?: string }).title ?? '';
+  const rootPackageName = packageName || derivePackageNameFromTitle(boardName);
 
   const relevantReferences = viewId ? references.filter((r) => r.viewId === viewId) : references;
 
@@ -174,7 +171,7 @@ export function buildSysML(board: { elements: Element[]; references: Reference[]
   groupPackages.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
   const lines: string[] = [];
-  lines.push('package FunctionalModel{');
+  lines.push(`package ${rootPackageName}{`);
   lines.push(' ');
   for (const item of itemNames) {
     lines.push(`   item def ${item};`);
@@ -215,18 +212,23 @@ export function buildSysML(board: { elements: Element[]; references: Reference[]
 }
 
 export async function downloadSysMLExport(): Promise<void> {
-  const response = await fetch('/api/board');
+  const boardId = WebSocketService.getInstance().getBoardId();
+  const response = await fetch(`/api/board${boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch board: ${response.statusText}`);
   }
   const board = await response.json();
   const functionalView = board.views?.find((v: View) => v.type === 'Functional');
-  const sysml = buildSysML({ elements: board.elements ?? [], references: board.references ?? [] }, functionalView?.id);
+  const sysml = buildSysML(
+    { elements: board.elements ?? [], references: board.references ?? [] },
+    functionalView?.id,
+    board.packageName,
+  );
   const blob = new Blob([sysml], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = SYSML_FILENAME;
+  a.download = board.packageName ? `${board.packageName}.sysml` : SYSML_FILENAME;
   a.style.display = 'none';
   document.body.appendChild(a);
   a.click();

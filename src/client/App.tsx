@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import BoardView from './components/BoardView.js';
 import Toolbar from './components/Toolbar.js';
 import ModelPanel from './components/ModelPanel.js';
-import UserPicker from './components/UserPicker.js';
+import BoardUserPicker from './components/BoardUserPicker.js';
 import ToolService, { ToolType } from './services/ToolService.js';
 import UserService from './services/UserService.js';
 import WebSocketService from './services/WebSocketService.js';
@@ -13,6 +13,8 @@ import type { Element } from '../types/Element.js';
 import type { Reference } from '../types/Reference.js';
 import type { View } from '../types/View.js';
 import { quantizeScalar } from '../shared/geometry.js';
+import { isValidPackageName } from '../shared/packageNameValidation.js';
+import { derivePackageNameFromTitle } from '../shared/packageName.js';
 import {
   CARD_DEFAULT_WIDTH,
   CARD_DEFAULT_HEIGHT,
@@ -43,6 +45,9 @@ const App: React.FC<AppProps> = () => {
   const [goodbye, setGoodbye] = useState<boolean>(false);
   const [connectedUsers, setConnectedUsers] = useState<number>(0);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+  const [boardId, setBoardIdState] = useState<string>(() => {
+    return UserService.getInstance().getStoredBoardId() ?? '';
+  });
   const [suggestedName, setSuggestedName] = useState<string>('');
   const [suggestedColor, setSuggestedColor] = useState<string | null>(null);
 
@@ -52,6 +57,8 @@ const App: React.FC<AppProps> = () => {
   // Full model (elements) for the left-hand model panel.
   const [boardElements, setBoardElements] = useState<Element[]>([]);
   const [boardReferences, setBoardReferences] = useState<Reference[]>([]);
+  const [boardTitle, setBoardTitle] = useState<string>('');
+  const [boardPackageName, setBoardPackageName] = useState<string>('');
 
   const loadBoard = useCallback(async () => {
     const defaultViews: View[] = [
@@ -62,7 +69,7 @@ const App: React.FC<AppProps> = () => {
     setActiveViewId('view-usecase');
 
     try {
-      const response = await fetch('/api/board');
+      const response = await fetch('/api/board' + (boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''));
       if (!response.ok) return;
       const board = await response.json();
       const serverViews: View[] = Array.isArray(board.views) ? board.views : [];
@@ -73,14 +80,17 @@ const App: React.FC<AppProps> = () => {
       }
       setBoardElements(Array.isArray(board.elements) ? board.elements : []);
       setBoardReferences(Array.isArray(board.references) ? board.references : []);
+      setBoardTitle(board.title ?? '');
+      setBoardPackageName(board.packageName ?? '');
     } catch (err) {
       console.error('Failed to load board:', err);
     }
-  }, []);
+  }, [boardId]);
 
   useEffect(() => {
+    if (!boardId) return;
     loadBoard();
-  }, [loadBoard]);
+  }, [loadBoard, boardId]);
 
   const handleViewChange = useCallback((viewId: string) => {
     setActiveViewId(viewId);
@@ -122,8 +132,8 @@ const App: React.FC<AppProps> = () => {
           elementId,
           x: quantizeScalar(x),
           y: quantizeScalar(y),
-          width,
-          height,
+          width: quantizeScalar(width),
+          height: quantizeScalar(height),
           viewId: activeViewId,
           groupId,
         });
@@ -158,6 +168,7 @@ const App: React.FC<AppProps> = () => {
           `Failed to delete ${elementType}: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
+      window.dispatchEvent(new CustomEvent('board:changed'));
     },
     [],
   );
@@ -168,8 +179,13 @@ const App: React.FC<AppProps> = () => {
     setSelectedTool(tool);
   };
 
-  // On mount, check localStorage for an existing user
+  // On mount, check localStorage for an existing user and board
   useEffect(() => {
+    const storedBoardId = UserService.getInstance().getStoredBoardId();
+    if (storedBoardId) {
+      setBoardIdState(storedBoardId);
+    }
+
     const storedUser = UserService.getInstance().getStoredUser();
     if (storedUser) {
       UserService.getInstance()
@@ -195,10 +211,15 @@ const App: React.FC<AppProps> = () => {
 
   // Connect to the WebSocket and subscribe to real-time updates
   useEffect(() => {
+    if (!boardId) return;
     const ws = WebSocketService.getInstance();
+    ws.setBoardId(boardId);
     ws.connect();
 
     const unsubscribeBoard = ws.onBoardUpdate((payload) => {
+      if (payload.boardId !== boardId) {
+        return;
+      }
       if (ws.isRecentLocalMutation()) {
         return;
       }
@@ -206,15 +227,20 @@ const App: React.FC<AppProps> = () => {
         setBoardElements(Array.isArray(payload.board.elements) ? payload.board.elements : []);
         setBoardReferences(Array.isArray(payload.board.references) ? payload.board.references : []);
       }
-      window.dispatchEvent(new CustomEvent('board:changed'));
     });
 
     const unsubscribeUsers = ws.onUsersUpdate((payload: UsersUpdatePayload) => {
+      if (payload.boardId !== boardId) {
+        return;
+      }
       setConnectedUsers(payload.count);
       setOnlineUserIds(payload.onlineUserIds ?? []);
     });
 
     const unsubscribeDirectory = ws.onUsersDirectoryUpdate((payload: UserDirectoryUpdatePayload) => {
+      if (payload.boardId !== boardId) {
+        return;
+      }
       UserService.getInstance().setUsers(payload.users);
     });
 
@@ -223,28 +249,68 @@ const App: React.FC<AppProps> = () => {
       unsubscribeUsers();
       unsubscribeDirectory();
     };
-  }, []);
+  }, [boardId]);
 
   // Re-identify this socket with the current user whenever (re)connected,
   // so the server counts this user as online.
   useEffect(() => {
-    if (!user) return;
+    if (!user || !boardId) return;
     const ws = WebSocketService.getInstance();
     const unsubscribeConnect = ws.onConnect(() => {
-      ws.emitUserIdentify({ userId: user.id, userName: user.name });
+      ws.emitUserIdentify({ userId: user.id, userName: user.name, boardId });
     });
     if (ws.isConnected()) {
-      ws.emitUserIdentify({ userId: user.id, userName: user.name });
+      ws.emitUserIdentify({ userId: user.id, userName: user.name, boardId });
     }
     return () => unsubscribeConnect();
   }, [user]);
 
   // When a user is confirmed via the picker, persist and show the app
-  const handleUserConfirm = (confirmedUser: User) => {
+  const handleUserConfirm = (
+    confirmedBoardId: string,
+    confirmedBoardName: string,
+    confirmedModelName: string | undefined,
+    confirmedUser: User,
+  ) => {
     UserService.getInstance().setStoredUser(confirmedUser);
+    UserService.getInstance().setStoredBoardId(confirmedBoardId);
     setUser(confirmedUser);
+    setBoardIdState(confirmedBoardId);
+    setBoardLabel(confirmedBoardName);
+    setBoardModelName(confirmedModelName ?? '');
     const ws = WebSocketService.getInstance();
-    ws.emitUserIdentify({ userId: confirmedUser.id, userName: confirmedUser.name });
+    ws.setBoardId(confirmedBoardId);
+    ws.emitUserIdentify({
+      userId: confirmedUser.id,
+      userName: confirmedUser.name,
+      boardId: confirmedBoardId,
+    });
+  };
+
+  // Save board title and package name metadata
+  const handleBoardMetaSave = async (label: string, packageName: string | undefined) => {
+    const effectivePackageName = packageName || derivePackageNameFromTitle(label);
+    if (effectivePackageName !== undefined && effectivePackageName !== null && effectivePackageName !== '' && !isValidPackageName(effectivePackageName)) {
+      alert('Package name must be a valid JavaScript identifier.');
+      return;
+    }
+    try {
+      const response = await fetch(`/api/boards/${boardId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: label, packageName: effectivePackageName ?? undefined }),
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        alert(errData.error || 'Failed to save board metadata.');
+        return;
+      }
+      setBoardTitle(label);
+      setBoardPackageName(effectivePackageName ?? '');
+    } catch (err) {
+      console.error('Failed to save board metadata:', err);
+      alert('Failed to save board metadata.');
+    }
   };
 
   // Delete user: remove from server directory AND clear local storage, then show goodbye screen
@@ -255,6 +321,7 @@ const App: React.FC<AppProps> = () => {
     try {
       await UserService.getInstance().removeUser(userToDelete.id);
       UserService.getInstance().clearStoredUser();
+      UserService.getInstance().clearStoredBoardId();
       setGoodbye(true);
     } catch (err) {
       console.error('Failed to delete user:', err);
@@ -265,6 +332,7 @@ const App: React.FC<AppProps> = () => {
   // Logout user: clear local storage only, keep user in directory, then show goodbye screen
   const handleLogoutUser = (userToLogout: User) => {
     UserService.getInstance().clearStoredUser();
+    UserService.getInstance().clearStoredBoardId();
     setGoodbye(true);
   };
 
@@ -282,14 +350,14 @@ const App: React.FC<AppProps> = () => {
     return null;
   }
 
-  if (!user) {
+  if (!user || !boardId) {
     return (
       <div className="app h-screen bg-white overflow-hidden flex flex-col">
         <header className="px-6 py-4 text-lg font-medium text-gray-900 border-b border-gray-200">
-          Welcome to CoardBoard
+          Welcome to CardBoard
         </header>
         <div className="flex-1 flex items-center justify-center">
-          <UserPicker
+          <BoardUserPicker
             onConfirm={handleUserConfirm}
             initialName={suggestedName}
             initialColor={suggestedColor}
@@ -324,6 +392,9 @@ const App: React.FC<AppProps> = () => {
           references={boardReferences}
           views={views}
           activeViewId={activeViewId}
+          boardTitle={boardTitle}
+          boardPackageName={boardPackageName}
+          onMetaSave={handleBoardMetaSave}
           onPlace={handlePlace}
           onDelete={handleDeleteElement}
         />

@@ -25,15 +25,18 @@ export const CURSOR_MOVE_EVENT = 'cursor:move';
 export const CURSOR_UPDATE_EVENT = 'cursor:update';
 
 export interface BoardUpdatePayload {
+  boardId: string;
   board: { elements: Element[]; views?: View[]; references?: Reference[]; lastUpdated?: string };
 }
 
 export interface LiveUpdatePayload {
+  boardId: string;
   cards: { id: string; x: number; y: number; width?: number; height?: number }[];
   groups: { id: string; x: number; y: number; width?: number; height?: number }[];
 }
 
 export interface UsersUpdatePayload {
+  boardId: string;
   count: number;
   onlineUserIds: string[];
 }
@@ -44,9 +47,11 @@ export interface CursorPosition {
   color: string;
   x: number;
   y: number;
+  boardId: string;
 }
 
 export interface UserDirectoryUpdatePayload {
+  boardId: string;
   users: User[];
 }
 
@@ -60,6 +65,7 @@ class WebSocketService {
 
   private socket: Socket | null = null;
   private url: string;
+  private boardId!: string;
   private boardUpdateHandlers = new Set<BoardUpdateHandler>();
   private liveUpdateHandlers = new Set<LiveUpdateHandler>();
   private usersUpdateHandlers = new Set<UsersUpdateHandler>();
@@ -70,6 +76,16 @@ class WebSocketService {
   private constructor(url: string = '') {
     // Empty url means use the same origin as the page (works with the Vite proxy)
     this.url = url;
+  }
+
+  /** Set the board id this client belongs to. Required before emitting. */
+  setBoardId(boardId: string): void {
+    this.boardId = boardId;
+  }
+
+  /** Get the current board id. */
+  getBoardId(): string {
+    return this.boardId;
   }
 
   public static getInstance(): WebSocketService {
@@ -154,15 +170,15 @@ class WebSocketService {
   }
 
   /** Tell the server this socket is identified as a given user (for online count). */
-  emitUserIdentify(payload: { userId: string; userName: string }): void {
+  emitUserIdentify(payload: { userId: string; userName: string; boardId?: string }): void {
     if (!this.socket) return;
-    this.socket.emit('user:identify', payload);
+    this.socket.emit('user:identify', { ...payload, boardId: payload.boardId ?? this.boardId });
   }
 
   /** Send the local cursor position to the server (throttled client-side). */
-  emitCursorMove(payload: CursorPosition): void {
+  emitCursorMove(payload: { userId: string; userName: string; color: string; x: number; y: number }): void {
     if (!this.socket) return;
-    this.socket.emit(CURSOR_MOVE_EVENT, payload);
+    this.socket.emit(CURSOR_MOVE_EVENT, { ...payload, boardId: this.boardId });
   }
 
   onBoardUpdate(handler: BoardUpdateHandler): () => void {

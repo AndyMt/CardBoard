@@ -6,7 +6,6 @@ import type { Card } from '../../types/Card.js';
 import type { Group } from '../../types/Group.js';
 import type { View } from '../../types/View.js';
 import type { Reference } from '../../types/Reference.js';
-import { quantizeGeometry } from '../../shared/geometry.js';
 
 const MIN_BUILD_NUMBER = '202611271545';
 
@@ -28,6 +27,9 @@ export const createDefaultBoard = (): BoardModel => {
     references: [],
     version: undefined,
     lastUpdated: new Date().toISOString(),
+    title: '',
+    creatorId: undefined,
+    packageName: undefined,
   };
 };
 
@@ -40,8 +42,8 @@ export class JSONPersistence {
   private lockPath: string;
   private backupDir: string;
 
-  constructor(filePath: string = 'data/board.json') {
-    this.filePath = path.resolve(process.cwd(), filePath);
+  constructor(boardId: string, filePath?: string) {
+    this.filePath = filePath ? path.resolve(process.cwd(), filePath) : path.resolve(process.cwd(), `data/${boardId}_board.json`);
     this.lockPath = `${this.filePath}.lock`;
     this.backupDir = path.resolve(process.cwd(), 'data/backups');
     this.ensureDataDirectory();
@@ -213,7 +215,7 @@ export class JSONPersistence {
     // carried their own x/y/width/height/groupId).
     if (Array.isArray(data.views) && Array.isArray(data.references)) {
       const views = data.views as View[];
-      const references = data.references.map((ref: any) => quantizeGeometry(ref)) as Reference[];
+      const references = data.references as Reference[];
       const elements = Array.isArray(data.elements) ? data.elements : [];
       return {
         elements,
@@ -221,6 +223,9 @@ export class JSONPersistence {
         references,
         version: data.version,
         lastUpdated: data.lastUpdated || new Date().toISOString(),
+        title: data.title || '',
+        creatorId: data.creatorId || undefined,
+        packageName: data.packageName || undefined,
       };
     }
 
@@ -248,6 +253,9 @@ export class JSONPersistence {
         references: [],
         version: data.version,
         lastUpdated: data.lastUpdated || new Date().toISOString(),
+        title: data.title || '',
+        creatorId: data.creatorId || undefined,
+        packageName: data.packageName || undefined,
       };
     }
 
@@ -260,6 +268,9 @@ export class JSONPersistence {
       references: [],
       version: data.version,
       lastUpdated: data.lastUpdated || new Date().toISOString(),
+      title: data.title || '',
+      creatorId: data.creatorId || undefined,
+      packageName: data.packageName || undefined,
     };
   }
 }

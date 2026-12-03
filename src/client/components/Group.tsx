@@ -154,15 +154,18 @@ export const Group: React.FC<GroupProps> = ({
       data-group-id={id}
       onMouseDown={(e) => { if (tool !== 'connection') handleMouseDownSelection(e); }}
       onMouseUp={(e) => { if (tool !== 'connection') handleMouseUp(e); }}
-onClick={(e) => {
+ onClick={(e) => {
         e.stopPropagation();
         if (ToolService.getInstance().getSelectedTool() !== 'card') return;
+        const target = e.target as Element | null;
+        if (target?.closest('[data-drag-handle="group"]')) return;
+        if (target?.closest('[data-resize-handle="group"]')) return;
+        if (target?.closest('[data-group-label]')) return;
         const boardContainer = document.querySelector('.board-container');
         if (!boardContainer) return;
         const br = boardContainer.getBoundingClientRect();
         const boardX = e.clientX - br.left + boardContainer.scrollLeft;
         const boardY = e.clientY - br.top + boardContainer.scrollTop;
-        console.log('Group content click (Add Card active)', { x: boardX, y: boardY });
         onAddCard?.(boardX, boardY, id);
       }}
       className={`absolute border-[1.33px] border-dashed border-gray-400 rounded-lg bg-white overflow-hidden group-component ${isSelected ? 'selected' : ''}`}
@@ -178,7 +181,7 @@ onClick={(e) => {
         ></div>
         
         {/* Label area - centered */}
-        <div className="px-2 py-1 flex justify-center" style={{ transform: 'translateY(-6px)' }}>
+        <div className="px-2 py-1 flex justify-center" style={{ transform: 'translateY(-6px)' }} data-group-label>
           {isEditing ? (
             <input
               ref={inputRef}

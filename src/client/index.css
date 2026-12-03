@@ -72,3 +72,27 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Board picker: grey placeholder when nothing selected, hide dummy option in dropdown */
+select.board-picker:invalid {
+  color: #9ca3af;
+}
+select.board-picker:invalid option:not(:disabled) {
+  color: #111827;
+}
+select.board-picker option:disabled {
+  display: none;
+}
+
+/* Light grey diagonal cross (60% diameter, 2.5px stroke) over unavailable color swatches */
+.color-cross {
+  position: absolute;
+  top: 23%;
+  left: 23%;
+  width: 54%;
+  height: 54%;
+  pointer-events: none;
+  background-image:
+    linear-gradient(45deg, transparent calc(50% - 1.25px), #cbd5e1 calc(50% - 1.25px), #cbd5e1 calc(50% + 1.25px), transparent calc(50% + 1.25px)),
+    linear-gradient(-45deg, transparent calc(50% - 1.25px), #cbd5e1 calc(50% - 1.25px), #cbd5e1 calc(50% + 1.25px), transparent calc(50% + 1.25px));
+}
+

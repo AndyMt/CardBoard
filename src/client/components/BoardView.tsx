@@ -74,8 +74,8 @@ const createDefaultReference = (
   elementId,
   x: quantizeScalar(x),
   y: quantizeScalar(y),
-  width: elementType === 'card' ? CARD_DEFAULT_WIDTH : GROUP_DEFAULT_WIDTH,
-  height: elementType === 'card' ? CARD_DEFAULT_HEIGHT : GROUP_DEFAULT_HEIGHT,
+  width: quantizeScalar(elementType === 'card' ? CARD_DEFAULT_WIDTH : GROUP_DEFAULT_WIDTH),
+  height: quantizeScalar(elementType === 'card' ? CARD_DEFAULT_HEIGHT : GROUP_DEFAULT_HEIGHT),
   viewId,
   groupId,
 });
@@ -857,7 +857,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   const handleCardHeightChange = (id: string, height: number) => {
     const refId = refByElementId.get(id);
     if (refId) {
-      setReferences(prev => prev.map(ref => (ref.id === refId ? { ...ref, height } : ref)));
+      setReferences(prev => prev.map(ref => (ref.id === refId ? { ...ref, height: quantizeScalar(height) } : ref)));
       // Local UI feedback only: grow the group to contain the taller card (safe area padding).
       // Group growth is NOT emitted live to remote sessions; it is persisted on edit end.
       const cardRef = referencesRef.current.find((ref) => ref.id === refId);
@@ -879,7 +879,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
     if (!refId) return;
     const cardRef = referencesRef.current.find((ref) => ref.id === refId);
     const groupRef = cardRef && cardRef.groupId ? referencesRef.current.find((ref) => ref.elementId === cardRef.groupId && elementTypeRef.current.get(ref.elementId) === 'group') : undefined;
-    const refUpdates: Array<{ id: string } & Partial<ReferenceType>> = [{ id: refId, height }];
+    const refUpdates: Array<{ id: string } & Partial<ReferenceType>> = [{ id: refId, height: quantizeScalar(height) }];
 
     // Persist card height + group growth together. Text edits only grow the group (floor = current size).
     if (groupRef) {
@@ -1006,8 +1006,26 @@ export const BoardView: React.FC<BoardViewProps> = ({
     setSelectedItems((prev) => new ElementSelectionController().select(prev, referenceId, ctrlKey));
   };
 
-  const handleAddCardInGroup = async (_x: number, _y: number, _groupId: string) => {
-    // Kept for API compatibility; cards are now placed via the model panel / board click.
+  const handleAddCardInGroup = async (x: number, y: number, groupId: string) => {
+    setSelectedItems([]);
+    if (!activeView?.id) return;
+    const boardService = BoardService.getInstance();
+    try {
+      const cardId = await boardService.getNewId('card');
+      const newCard = createDefaultCardModel(currentUser?.name, currentUser?.color, cardId);
+      const { elements } = await boardService.addCard(newCard);
+      setCards(elements.filter((e) => e.elementType === 'card') as CardType[]);
+      elementTypeRef.current.set(cardId, 'card');
+      onElementAdded?.(elements);
+      const refId = await boardService.getNewId('ref');
+      const ref = createDefaultReference(cardId, x, y, activeView.id, 'card', groupId, refId);
+      const { references } = await boardService.addReference(ref);
+      setReferences(references);
+      onReferencesChanged?.(references);
+      setAutoFocusId(cardId);
+    } catch (err) {
+      console.error('Failed to add card:', err);
+    }
   };
 
   const handleBoardFocus = () => {
@@ -1145,6 +1163,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
         const { elements } = await boardService.addCard(newCard);
         console.log('BoardView handleBoardClick addCard result elements=', elements.length);
         setCards(elements.filter((e) => e.elementType === 'card') as CardType[]);
+        elementTypeRef.current.set(cardId, 'card');
         onElementAdded?.(elements);
         const refId = await boardService.getNewId('ref');
         console.log('BoardView handleBoardClick new ref id', refId);
@@ -1152,6 +1171,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
         const { references } = await boardService.addReference(ref);
         console.log('BoardView handleBoardClick addReference result refs=', references.length);
         setReferences(references);
+        onReferencesChanged?.(references);
         setAutoFocusId(cardId);
       } catch (err) {
         console.error('Failed to add card:', err);
@@ -1166,6 +1186,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
         const { elements } = await boardService.addGroup(newGroup);
         console.log('BoardView handleBoardClick addGroup result elements=', elements.length);
         setGroups(elements.filter((e) => e.elementType === 'group') as GroupType[]);
+        elementTypeRef.current.set(groupId, 'group');
         onElementAdded?.(elements);
         const refId = await boardService.getNewId('ref');
         console.log('BoardView handleBoardClick new ref id', refId);
@@ -1173,6 +1194,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
         const { references } = await boardService.addReference(ref);
         console.log('BoardView handleBoardClick addReference result refs=', references.length);
         setReferences(references);
+        onReferencesChanged?.(references);
         setAutoFocusId(groupId);
       } catch (err) {
         console.error('Failed to add group:', err);
@@ -1299,6 +1321,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
             createdBy={group.createdBy}
             createdColor={group.createdColor}
             autoFocus={autoFocusId === group.id}
+            onAddCard={handleAddCardInGroup}
           />
         );
       })}

@@ -30,7 +30,7 @@ The application shall have the following features:
 ## Collaborative mode
 
 - At entering a board the first time, users shall be asked for a name and select a user color.
-- The user name and color assignment shall be stored on the server in a json file.
+- The user name and color assignment shall be stored on the server.
 - the user name shall be stored in browser local storage, this way it can be detected if a user already exists.
 - The user name shall be displayed in the toolbar at the top right corner together with the user color.
 - The list of user colors shall be as follows:
@@ -48,6 +48,24 @@ The application shall have the following features:
 - when a user changes an element on a board, their name or their color, the board and toolbar shall update in all other users sessions.
 - the toolbar shall show the number of active (connected) users in the top right corner.
 - hovering over the number of users shall show the list of all known users in a tooltip; users not currently connected are shown toned down.
+
+## Multiple boards
+
+- The Cardboard app shall support multiple boards
+- each board shall have its own list of users
+- each board shall be identified via a unique identifier using the same mechanism as for elements.
+- Json persistence shall use the naming scheme `<board_id>_board.json` for boards.
+- Json persistence shall use the naming scheme `<board_id>_users.json` for users.
+- each board shall have its own name
+- while using a board, the applicaton shall notify other sessions and transmit the board id.
+- while using a board, the applicaton shall only listen to changes on that same board id.
+- When no board id is stored in browser local storage, a board selection shall be shown to select a board.
+- the currently used board id shall be stored in browser local storage.
+- board and user login shall be presented together in the same UI.
+- the user color selection shall be board specific.
+- the board selection shall allow to enter a new board name. In this case a new board with new id will be created.
+- the username which created a board, shall be stored in the board json file.
+- show a short instruction text for the board selection and user login UI
 
 ## Card element
 
@@ -128,6 +146,15 @@ The application shall have the following features:
 
 - Add a toolbar item for exporting SysMLv2 a file named "board.sysml".
 - The SysMLv2 export shall include all elements and their relationships of the Functional View.
+
+## Design choices
+
+- The local session shall update the UI on local changes, either directly or by re-fetching state from the server.
+- The local session shall never rely on the broadcast message system via the server for local changes.
+- The local session can use server service endpoints for persistence, getting ids, user directory etc.
+- Quantization of coordinates and sizes are only allowed to be applied client side.
+- Quantization of coordinates and sizes are only allowed to happen right after user interaction like create/add/move/resize.
+- Quantization of coordinates and sizes are NOT allowed on client side as a reaction of broadcast messages from server.
 
 ## Observations
 

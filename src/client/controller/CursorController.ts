@@ -40,8 +40,10 @@ export class CursorController {
     if (this.unsubscribeCursor) return;
 
     this.unsubscribeCursor = this.ws.onCursorUpdate((payload) => {
+      const currentBoardId = this.ws.getBoardId();
       const next = new Map<string, CursorPosition>();
       for (const c of payload.cursors) {
+        if (c.boardId !== currentBoardId) continue;
         if (this.localUserId && c.userId === this.localUserId) continue;
         next.set(c.userId, c);
       }

@@ -11,9 +11,9 @@ export class BoardController {
   private userPersistence: UserPersistence;
   private boardManager: BoardModelManager;
 
-  constructor() {
-    this.persistence = new JSONPersistence();
-    this.userPersistence = new UserPersistence();
+  constructor(boardId: string) {
+    this.persistence = new JSONPersistence(boardId);
+    this.userPersistence = new UserPersistence(boardId);
     // Initialize with default board (will be loaded in initializeBoard)
     this.boardManager = new BoardModelManager();
     this.initializeBoard();

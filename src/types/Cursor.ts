@@ -4,4 +4,5 @@ export interface CursorPosition {
   color: string;
   x: number;
   y: number;
+  boardId: string;
 }
