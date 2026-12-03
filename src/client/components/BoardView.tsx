@@ -297,6 +297,13 @@ export const BoardView: React.FC<BoardViewProps> = ({
           updatedReferences = result.references;
         }
         for (const connId of selectedConnectorIds) {
+          if (
+            !window.confirm(
+              `Delete flow from "${connId}"? This removes the flow permanently.`,
+            )
+          ) {
+            continue;
+          }
           const sourceCard = cardsRef.current.find(c => (c.connections || []).some((conn: { id: string }) => conn.id === connId));
           if (sourceCard) {
             const { elements } = await boardService.removeConnection(sourceCard.id, connId);

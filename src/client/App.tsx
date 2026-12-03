@@ -151,6 +151,14 @@ const App: React.FC<AppProps> = () => {
   // references to it (view placements, plus connections targeting a deleted card).
   const handleDeleteElement = useCallback(
     async (elementId: string, elementType: 'card' | 'group') => {
+      const elementTypeLabel = elementType === 'card' ? 'card' : 'group';
+      if (
+        !window.confirm(
+          `Delete ${elementTypeLabel} "${elementId}"?\r\n\r\nThis removes the element and all its placements on views.`,
+        )
+      ) {
+        return;
+      }
       const boardService = BoardService.getInstance();
       try {
         if (elementType === 'card') {
