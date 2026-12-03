@@ -23,6 +23,7 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
 }) => {
   const [name, setName] = useState(initialName ?? '');
   const [color, setColor] = useState<string | null>(initialColor ?? null);
+  const [matchedUserColor, setMatchedUserColor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [takenColors, setTakenColors] = useState<Set<string>>(new Set());
@@ -76,9 +77,15 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
   // When the entered name matches an existing user, select that user's color.
   useEffect(() => {
     const boardSelected = selectedBoardId !== null && selectedBoardId !== 'new';
-    if (!boardSelected) return;
+    if (!boardSelected) {
+      setMatchedUserColor(null);
+      return;
+    }
     const trimmed = name.trim();
-    if (trimmed.length <= 2) return;
+    if (trimmed.length <= 2) {
+      setMatchedUserColor(null);
+      return;
+    }
     let cancelled = false;
     UserService.getInstance()
       .getUsers()
@@ -86,10 +93,15 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
         if (cancelled) return;
         const existing = users.find((u) => u.name === trimmed);
         if (existing) {
+          setMatchedUserColor(existing.color);
           setColor(existing.color);
+        } else {
+          setMatchedUserColor(null);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setMatchedUserColor(null);
+      });
     return () => {
       cancelled = true;
     };
@@ -249,9 +261,16 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
             <div className="flex flex-wrap gap-2">
               {USER_COLORS.map((c) => {
                 const taken = isColorTaken(c);
+                const boardSelected = selectedBoardId !== null && selectedBoardId !== 'new';
+                const visuallyTaken = taken || !boardSelected;
+                const matched = matchedUserColor !== null && matchedUserColor === c;
                 const selected = color === c;
                 let swatchClass = 'w-8 h-8 rounded-full border-2 relative';
-                if (taken) {
+                if (selected && matched) {
+                  swatchClass += ` border-white ring-2 ring-${c}`;
+                } else if (matched) {
+                  swatchClass += ' border-gray-300';
+                } else if (visuallyTaken) {
                   swatchClass += ' border-gray-300 cursor-not-allowed';
                 } else if (selected) {
                   swatchClass += ` border-white ring-2 ring-${c}`;
@@ -262,14 +281,22 @@ const BoardUserPicker: React.FC<BoardUserPickerProps> = ({
                   <button
                     key={c}
                     type="button"
-                    onClick={() => (taken ? null : setColor(c))}
-                    disabled={taken || noColorsAvailable}
+                    onClick={() => setColor(c)}
+                    disabled={!matched && (taken || noColorsAvailable)}
                     className={swatchClass}
                     style={{ backgroundColor: c }}
-                    title={taken ? 'Color already taken' : c}
+                    title={matched ? c : taken ? 'Color already taken' : c}
                     aria-pressed={selected}
                   >
-                    {taken && <div className="color-cross" />}
+                    {matched && (
+                      <span
+                        className="absolute inset-0 flex items-center justify-center material-symbols-outlined pointer-events-none"
+                        style={{ color: 'white', fontSize: '14px' }}
+                      >
+                        person
+                      </span>
+                    )}
+                    {visuallyTaken && !matched && <div className="color-cross" />}
                   </button>
                 );
               })}
