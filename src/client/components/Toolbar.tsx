@@ -295,7 +295,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                         className="flex items-center space-x-2 px-3 py-1.5 text-sm"
                       >
                         <span
-                          className={`w-4 h-4 rounded-full border border-white ${isOnline ? '' : 'opacity-50'}`}
+                          className="w-4 h-4 rounded-full border border-white"
                           style={{ backgroundColor: u.color }}
                         />
                         <span className={`text-sm ${isOnline ? 'text-gray-700' : 'text-gray-400'}`}>

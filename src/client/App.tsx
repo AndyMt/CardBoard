@@ -167,6 +167,7 @@ const App: React.FC<AppProps> = () => {
           `Failed to delete ${elementType}: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
+      window.dispatchEvent(new CustomEvent('board:changed'));
     },
     [],
   );

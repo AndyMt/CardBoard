@@ -149,8 +149,8 @@ The application shall have the following features:
 
 ## Design choices
 
-- The local session shall update the UI on local changes directly.
-- The local session shall never rely on the broadcast message system via the server. Local actions shall be performed locally by the client.
+- The local session shall update the UI on local changes, either directly or by re-fetching state from the server.
+- The local session shall never rely on the broadcast message system via the server for local changes.
 - The local session can use server service endpoints for persistence, getting ids, user directory etc.
 - Quantization of coordinates and sizes are only allowed to be applied client side.
 - Quantization of coordinates and sizes are only allowed to happen right after user interaction like create/add/move/resize.
